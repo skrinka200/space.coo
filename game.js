@@ -780,6 +780,8 @@ const ACT = {
   tab: d => { ui[d.k] = d.v; render(); },
   fleet: d => { ui.fleet = +d.id; render(); },
   close: () => closeModal(),
+  creativeQty: d => { creativeQty = +d.n; document.querySelectorAll('[data-act=creativeQty]').forEach(b => b.className = 'btn sm ' + (+b.dataset.n === creativeQty ? 'or' : 'ghost')); },
+  creativeGive: d => { if (!S || !ITEMS[d.id]) return; invAdd(d.id, creativeQty); save(); sfx('ui'); const el = document.querySelector(`[data-have="${d.id}"]`); if (el) el.textContent = inv(d.id); render(); },
   tipOff: () => { S.tip = false; render(); },
   filterPlanet: d => { ui.filter = d.id === '' ? null : +d.id; ui.screen = 'orders'; render(); $('#view').scrollTop = 0; },
   orderGo: d => orderModal(+d.id),
@@ -850,6 +852,14 @@ const ACT = {
   saveMenu: () => showSaveSlots(),
   reset: () => { if (confirm('Opravdu smazat všechny uložené pozice?')) { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVES); } catch (e) {} S = null; activeSaveId = null; showSaveSlots(); } }
 };
+let creativeQty = 1;
+function showCreative() {
+  const types = {}; for (const id of Object.keys(ITEMS)) (types[ITEMS[id].t || 'ostatní'] = types[ITEMS[id].t || 'ostatní'] || []).push(id);
+  const sec = Object.entries(types).map(([t, ids]) => `<div class="sec">${t}</div><div class="grid">${ids.map(id => { const it = ITEMS[id];
+    return `<button class="cell" data-act="creativeGive" data-id="${id}" style="text-align:left"><div class="row"><div class="ic sm" style="color:${it.c};border-color:${it.c}">${it.k}</div><div class="nm grow">${it.n}</div></div><div class="mut" style="font-size:10px">máš <b data-have="${id}">${inv(id)}</b></div></button>`; }).join('')}</div>`).join('');
+  openModal(`<div class="row sp"><div><h1>Kreativní menu</h1><div class="sub">KLIKNI NA PŘEDMĚT PRO PŘIDÁNÍ</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
+    <div class="btns" style="margin:10px 0 0">${[1, 10, 100, 1000].map(n => `<button class="btn sm ${creativeQty === n ? 'or' : 'ghost'}" data-act="creativeQty" data-n="${n}">×${n}</button>`).join('')}</div>${sec}`);
+}
 function showCodeList() {
   const chips=(codes,used=false)=>`<div class="code-grid">${codes.map(code=>`<div class="code-pill"><code>${code}</code>${used&&S.usedCodes.includes(code.toLowerCase())?'<small>POUŽITO</small>':''}</div>`).join('')}</div>`;
   const once=`<div class="code-grid once-grid">${ONE_TIME_CODES.map(code=>{const key=code.toLowerCase(),prize=ONE_TIME_REWARDS[key],used=S.usedCodes.includes(key);return `<div class="code-pill"><code>${code}</code><small>${money(prize.money)} + ${prize.qty}× ${ITEMS[prize.item].n}${used?' · POUŽITO':''}</small></div>`;}).join('')}</div>`;
@@ -875,7 +885,8 @@ function redeemSecretCode() {
   if (!input) return;
   if(!S)return toast('Nejprve vyber nebo vytvoř uloženou hru.','bad');
   const code = input.value.trim().toLowerCase();
-  if(code==='(codes)'){input.value='';showCodeList();return;}
+  if(code==='(codeslist)'){input.value='';showCodeList();return;}
+  if(code==='123(codes)123'){input.value='';showCreative();return;}
   let message = '';
   const prize=ONE_TIME_REWARDS[code];
   if(prize){
