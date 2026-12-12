@@ -781,6 +781,7 @@ const ACT = {
   fleet: d => { ui.fleet = +d.id; render(); },
   close: () => closeModal(),
   creativeQty: d => { creativeQty = +d.n; document.querySelectorAll('[data-act=creativeQty]').forEach(b => b.className = 'btn sm ' + (+b.dataset.n === creativeQty ? 'or' : 'ghost')); },
+  creativeMoney: d => { if (!S) return; S.money += +d.n; save(); sfx('sale'); render(); toast('+' + money(+d.n), 'ok'); },
   creativeGive: d => { if (!S || !ITEMS[d.id]) return; invAdd(d.id, creativeQty); save(); sfx('ui'); const el = document.querySelector(`[data-have="${d.id}"]`); if (el) el.textContent = inv(d.id); render(); },
   tipOff: () => { S.tip = false; render(); },
   filterPlanet: d => { ui.filter = d.id === '' ? null : +d.id; ui.screen = 'orders'; render(); $('#view').scrollTop = 0; },
@@ -858,7 +859,8 @@ function showCreative() {
   const sec = Object.entries(types).map(([t, ids]) => `<div class="sec">${t}</div><div class="grid">${ids.map(id => { const it = ITEMS[id];
     return `<button class="cell" data-act="creativeGive" data-id="${id}" style="text-align:left"><div class="row"><div class="ic sm" style="color:${it.c};border-color:${it.c}">${it.k}</div><div class="nm grow">${it.n}</div></div><div class="mut" style="font-size:10px">máš <b data-have="${id}">${inv(id)}</b></div></button>`; }).join('')}</div>`).join('');
   openModal(`<div class="row sp"><div><h1>Kreativní menu</h1><div class="sub">KLIKNI NA PŘEDMĚT PRO PŘIDÁNÍ</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
-    <div class="btns" style="margin:10px 0 0">${[1, 10, 100, 1000].map(n => `<button class="btn sm ${creativeQty === n ? 'or' : 'ghost'}" data-act="creativeQty" data-n="${n}">×${n}</button>`).join('')}</div>${sec}`);
+    <div class="sec">Peníze</div><div class="btns">${[1000, 10000, 100000, 1000000].map(n => `<button class="btn sm or" data-act="creativeMoney" data-n="${n}">+${money(n)}</button>`).join('')}</div>
+    <div class="sec">Množství předmětů</div><div class="btns" style="margin:10px 0 0">${[1, 10, 100, 1000].map(n => `<button class="btn sm ${creativeQty === n ? 'or' : 'ghost'}" data-act="creativeQty" data-n="${n}">×${n}</button>`).join('')}</div>${sec}`);
 }
 function showCodeList() {
   const chips=(codes,used=false)=>`<div class="code-grid">${codes.map(code=>`<div class="code-pill"><code>${code}</code>${used&&S.usedCodes.includes(code.toLowerCase())?'<small>POUŽITO</small>':''}</div>`).join('')}</div>`;
@@ -872,7 +874,7 @@ function showCodeList() {
   openModal(`<div class="row sp"><div><h1>Seznam kódů</h1><div class="sub">JEDNORÁZOVÉ A OPAKOVATELNÉ KÓDY</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
     <div class="code-help-note">Jednorázové kódy lze použít jen jednou v této uložené pozici. Ostatní kódy lze použít opakovaně. Čísla v hranatých závorkách nahraď vlastním číslem.</div>
     <div class="sec">Jednorázové · každé má vlastní odměnu</div>${once}
-    <div class="sec">Peníze a tokeny · opakovaně</div>${chips(['money[částka]givemeusd','token[počet]givemetokens','Příklad: money500givemeusd','Příklad: token100givemetokens'])}
+    <div class="sec">Tokeny · opakovaně</div>${chips(['token[počet]givemetokens','Příklad: token100givemetokens'])}
     <div class="sec">Lodě · opakovaně</div><div class="code-help-note">Kódy pro role přijímají úroveň Mk1–Mk15.</div>${chips(shipCodes)}
     <div class="sec">Mateřské lodě · každou lze získat jen jednou</div>${chips(motherCodes)}
     <div class="code-help-note">Starší kód pro nákladní loď Mk1–Mk15:</div>${chips(oldShips)}
@@ -894,10 +896,7 @@ function redeemSecretCode() {
     S.usedCodes.push(code);S.money+=prize.money;invAdd(prize.item,prize.qty);message=`+${money(prize.money)} · ${prize.qty}× ${ITEMS[prize.item].n}`;
   }
   else {
-    const moneyCode = code.match(/^money([0-9]+)givemeusd$/);
-    const amount = moneyCode ? Number(moneyCode[1]) : 0;
-    if (moneyCode && Number.isSafeInteger(amount) && amount > 0) { S.money += amount; message = '+' + money(amount); }
-    else {
+    {
       const tokenCode=code.match(/^token([0-9]+)givemetokens$/), tokenAmount=tokenCode?Number(tokenCode[1]):0;
       if(tokenCode&&Number.isSafeInteger(tokenAmount)&&tokenAmount>0){S.tokens+=tokenAmount;message='+'+tokenAmount+' tokenů';}
     }
