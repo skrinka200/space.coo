@@ -469,7 +469,7 @@ SCREENS.settings = v => {
     <button class="btn ghost" data-act="saveMenu">Zobrazit pozice</button></div></div>
     <div class="card settings-card"><div class="row sp"><div><h2>Smazat postup</h2><p>Smaže všechny uložené pozice. Tuto akci nelze vrátit.</p></div>
     <button class="btn ghost" data-act="reset">Smazat postup</button></div></div>
-    <div class="card settings-card"><h2>Tajný kód</h2><p>Kód můžeš použít opakovaně. Odměna se přidá do hry hned po zadání.</p>
+    <div class="card settings-card"><h2>Tajný kód</h2><p>Zadej tajný kód.</p>
     <div class="code-entry"><input id="secretCode" type="text" maxlength="64" placeholder="Zadej tajný kód" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="btn or" data-act="redeemCode">Použít</button></div>
 </div>`;
@@ -862,75 +862,14 @@ function showCreative() {
     <div class="sec">Peníze</div><div class="btns">${[1000, 10000, 100000, 1000000].map(n => `<button class="btn sm or" data-act="creativeMoney" data-n="${n}">+${money(n)}</button>`).join('')}</div>
     <div class="sec">Množství předmětů</div><div class="btns" style="margin:10px 0 0">${[1, 10, 100, 1000].map(n => `<button class="btn sm ${creativeQty === n ? 'or' : 'ghost'}" data-act="creativeQty" data-n="${n}">×${n}</button>`).join('')}</div>${sec}`);
 }
-function showCodeList() {
-  const chips=(codes,used=false)=>`<div class="code-grid">${codes.map(code=>`<div class="code-pill"><code>${code}</code>${used&&S.usedCodes.includes(code.toLowerCase())?'<small>POUŽITO</small>':''}</div>`).join('')}</div>`;
-  const once=`<div class="code-grid once-grid">${ONE_TIME_CODES.map(code=>{const key=code.toLowerCase(),prize=ONE_TIME_REWARDS[key],used=S.usedCodes.includes(key);return `<div class="code-pill"><code>${code}</code><small>${money(prize.money)} + ${prize.qty}× ${ITEMS[prize.item].n}${used?' · POUŽITO':''}</small></div>`;}).join('')}</div>`;
-  const shipCodes=['cargo','defense','mining'].flatMap(role=>Array.from({length:15},(_,i)=>`ship${role}${i+1}giveme`));
-  const motherCodes=['shipprometheusgiveme','shipodysseygiveme'];
-  const oldShips=Array.from({length:15},(_,i)=>`shipmk${i+1}givemeship`);
-  const moduleCodes=['shield','cargo','weapon'].flatMap(type=>Array.from({length:10},(_,i)=>`${type}module${i+1}giveme`));
-  const materialCodes=Object.keys(ITEMS).filter(id=>ITEMS[id].t==='ruda').map(id=>`material_${id}_giveme`);
-  const itemCodes=Object.keys(ITEMS).filter(id=>ITEMS[id].t!=='ruda').map(id=>`item_${id}_giveme`);
-  openModal(`<div class="row sp"><div><h1>Seznam kódů</h1><div class="sub">JEDNORÁZOVÉ A OPAKOVATELNÉ KÓDY</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
-    <div class="code-help-note">Jednorázové kódy lze použít jen jednou v této uložené pozici. Ostatní kódy lze použít opakovaně. Čísla v hranatých závorkách nahraď vlastním číslem.</div>
-    <div class="sec">Jednorázové · každé má vlastní odměnu</div>${once}
-    <div class="sec">Tokeny · opakovaně</div>${chips(['token[počet]givemetokens','Příklad: token100givemetokens'])}
-    <div class="sec">Lodě · opakovaně</div><div class="code-help-note">Kódy pro role přijímají úroveň Mk1–Mk15.</div>${chips(shipCodes)}
-    <div class="sec">Mateřské lodě · každou lze získat jen jednou</div>${chips(motherCodes)}
-    <div class="code-help-note">Starší kód pro nákladní loď Mk1–Mk15:</div>${chips(oldShips)}
-    <div class="sec">Moduly · opakovaně</div>${chips(moduleCodes)}
-    <div class="sec">Rudy · opakovaně, 10 kusů</div>${chips(materialCodes)}
-    <div class="sec">Ostatní předměty · opakovaně, 1 kus</div>${chips(itemCodes)}`);
-}
 function redeemSecretCode() {
   const input = $('#secretCode');
   if (!input) return;
-  if(!S)return toast('Nejprve vyber nebo vytvoř uloženou hru.','bad');
+  if (!S) return toast('Nejprve vyber nebo vytvoř uloženou hru.', 'bad');
   const code = input.value.trim().toLowerCase();
-  if(code==='(codeslist)'){input.value='';showCodeList();return;}
-  if(code==='123(codes)123'){input.value='';showCreative();return;}
-  let message = '';
-  const prize=ONE_TIME_REWARDS[code];
-  if(prize){
-    if(S.usedCodes.includes(code))return toast('Tento jednorázový kód už byl v této pozici použit.','bad');
-    S.usedCodes.push(code);S.money+=prize.money;invAdd(prize.item,prize.qty);message=`+${money(prize.money)} · ${prize.qty}× ${ITEMS[prize.item].n}`;
-  }
-  else {
-    {
-      const tokenCode=code.match(/^token([0-9]+)givemetokens$/), tokenAmount=tokenCode?Number(tokenCode[1]):0;
-      if(tokenCode&&Number.isSafeInteger(tokenAmount)&&tokenAmount>0){S.tokens+=tokenAmount;message='+'+tokenAmount+' tokenů';}
-    }
-  }
-  if (!message) {
-    const capitalCode=code.match(/^ship(prometheus|odyssey)giveme$/);
-    const roleShip=code.match(/^ship(cargo|defense|mining)(1[0-5]|[1-9])giveme$/);
-    const ship = code.match(/^shipmk(1[0-5]|[1-9])givemeship$/);
-    const module=code.match(/^(shield|cargo|weapon)module(10|[1-9])giveme$/);
-    const material = code.match(/^material_([a-z0-9_]+)_giveme$/);
-    const item = code.match(/^item_([a-z0-9_]+)_giveme$/);
-    if(capitalCode){
-      const base=SHIP_LEVELS.find(x=>x.capital===capitalCode[1]);
-      if(S.ships.some(s=>s.mk===base.mk))return toast('Tuhle mateřskou loď už máš.','bad');
-      S.ships.push(newShip(base.mk,S.nid++,'cargo')); message=`Přidána mateřská loď ${base.n}`;
-    } else if(roleShip){
-      const role=roleShip[1],mk=Number(roleShip[2]),conf=SHIPS.find(x=>x.role===role&&x.mk===mk);
-      S.ships.push(newShip(mk,S.nid++,role));message=`Přidána loď Mk${mk} ${conf.n}`;
-    } else if(module){
-      const id=`${module[1]}_l${Number(module[2])}`;invAdd(id,1);message=`+1× ${ITEMS[id].n}`;
-    } else if (ship) {
-      const mk = Number(ship[1]);
-      S.ships.push(newShip(mk, S.nid++));
-      message = `Přidána loď Mk${mk} ${shipConfig({mk,role:'cargo'}).n}`;
-    } else if (material && ITEMS[material[1]] && ITEMS[material[1]].t === 'ruda') {
-      invAdd(material[1], 10);
-      message = `+10× ${ITEMS[material[1]].n}`;
-    } else if (item && ITEMS[item[1]] && ITEMS[item[1]].t !== 'ruda') {
-      invAdd(item[1], 1);
-      message = `+1× ${ITEMS[item[1]].n}`;
-    }
-  }
-  if (!message) return toast('Tento kód neznám.', 'bad');
-  save(); render(); toast('Kód použit: ' + message, 'ok');
+  input.value = '';
+  if (code === '123(codes)123') return showCreative();
+  toast('Tento kód neznám.', 'bad');
 }
 document.addEventListener('click', e => {
   const menuButton=e.target.closest('[data-main-action]');
