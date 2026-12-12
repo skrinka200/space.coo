@@ -841,7 +841,6 @@ const ACT = {
       render(); }); },
   sellShip: d => { const s = S.ships.find(x => x.id === +d.id); if (!s) return; const why = shipSellBlock(s); if (why) return toast(why, 'bad');
     const v = shipSellValue(s), mods = Object.values(s.modules || {}).filter(Boolean);
-    if (!confirm(`Prodat ${shipName(s)} za ${money(v.money)}${v.tok ? ' + ' + v.tok + ' ◈' : ''}?\nUpgrady lodi se ztratí, nasazené moduly se vrátí do skladu.`)) return;
     mods.forEach(id => invAdd(id, 1)); S.ships = S.ships.filter(x => x !== s); if (ui.fleet === s.id) ui.fleet = null;
     S.money += v.money; S.tokens += v.tok; sfx('sale'); log(`Prodána loď <b>${shipName(s)}</b> za ${money(v.money)}`); toast(`Prodáno: ${shipName(s)} · +${money(v.money)}${v.tok ? ' +' + v.tok + ' ◈' : ''}`, 'ok'); render(); },
   accent: d => { SPACECO_THEME.set(d.c); sfx('ui'); render(); },
