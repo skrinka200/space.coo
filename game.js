@@ -303,6 +303,24 @@ function tickOrders() {
 }
 
 /* mise */
+function deliveryChance(o, s, escorts) {
+  const p = PLANETS[o.p], st = stats(s, 'cargo'), encounter = orderEncChance(o), factory = o.hazardous ? contractEnemyFor : enemyFor;
+  if (encounter <= 0) return 1;
+  const power = escorts.reduce((a, x) => a + stats(x, 'defense').atk * .75, 0), arm = escorts.reduce((a, x) => a + stats(x, 'defense').arm * .35, 0);
+  return 1 - encounter * (1 - winChance({...st, atk: st.atk + power, arm: st.arm + arm}, s.hp + escorts.reduce((a, x) => a + x.hp, 0), p.d, (s.shieldHp || 0) + escorts.reduce((a, x) => a + (x.shieldHp || 0), 0), factory));
+}
+const chanceCls = c => c > .85 ? 'ok' : c > .55 ? 'or' : 'bad';
+function refreshChances() {
+  const list = document.querySelector('#modal .escort-list'); if (!list) return;
+  const o = S.orders.find(x => x.id === +list.dataset.o); if (!o) return;
+  const ids = $$('#modal [data-escort]:checked').map(x => +x.value);
+  document.querySelectorAll('#modal [data-chance]').forEach(el => {
+    const s = S.ships.find(x => x.id === +el.dataset.chance); if (!s) return;
+    const esc = ids.map(id => S.ships.find(x => x.id === id)).filter(x => x && x.id !== s.id);
+    const c = deliveryChance(o, s, esc);
+    el.className = chanceCls(c); el.textContent = 'DORUČENÍ ' + Math.round(c * 100) + ' %';
+  });
+}
 function dispatch(oid, sid, escortIds=[]) {
   const o = S.orders.find(x => x.id === oid), s = S.ships.find(x => x.id === sid);
   if (!o || !s || s.m || (s.role!=='cargo'&&!isCapital(s))) return;
@@ -458,6 +476,7 @@ SCREENS.settings = v => {
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">ZAKÁZKY</span><div><b>Šance doručení podle doprovodu</b><p>Bez vybraného obranného doprovodu se ukazuje šance jen se samotnou nákladní lodí. Po zaškrtnutí obranných lodí se procenta hned přepočítají.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">SUROVINY</span><div><b>Nové minerály a výrobky</b><p>Přibyly nové těžitelné suroviny a recepty do dílny. Některé využiješ také na moduly a zakázky.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">VZHLED</span><div><b>Tmavý a světlý režim</b><p>Vzhled si můžeš přepnout v nastavení. Volba se ukládá.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">BONUSY</span><div><b>Jednorázové odměny</b><p>Nové bonusy přidávají rozdílné částky peněz a suroviny.</p></div></div>
@@ -561,17 +580,15 @@ function orderModal(oid) {
   const idle = S.ships.filter(s => (s.role==='cargo'||isCapital(s))&&!s.m);
   const escortShips=S.ships.filter(s=>(s.role==='defense'||isCapital(s))&&!s.m);
   if (!idle.length) h += `<div class="empty">Nemáš volnou nákladní loď.</div>`;
-  if(escortShips.length) h+=`<div class="sec">Obranný doprovod (nepovinný)</div><div class="card escort-list">${escortShips.map(x=>`<label><input type="checkbox" data-escort value="${x.id}"> ${shipName(x)} · útok ${stats(x,'defense').atk.toFixed(0)} · štít ${Math.round(x.shieldHp||0)}/${stats(x,'defense').shieldMax}</label>`).join('')}</div>`;
+  if(escortShips.length) h+=`<div class="sec">Obranný doprovod (nepovinný) · šance se přepočítá podle výběru</div><div class="card escort-list" data-o="${o.id}">${escortShips.map(x=>`<label><input type="checkbox" data-escort value="${x.id}"> ${shipName(x)} · útok ${stats(x,'defense').atk.toFixed(0)} · štít ${Math.round(x.shieldHp||0)}/${stats(x,'defense').shieldMax}</label>`).join('')}</div>`;
   for (const s of idle) {
     const st = stats(s,'cargo'), t = travelMs(p, st) * 2, fuel = fuelCost(p, st);
     const fits = w <= st.cap, hpOk = s.hp >= st.hullMax * .3, fOk = S.money >= fuel;
-    const availableEscorts=escortShips.filter(x=>x.id!==s.id),escortPower=availableEscorts.reduce((a,x)=>a+stats(x,'defense').atk*.75,0),encounter=orderEncChance(o),factory=o.hazardous?contractEnemyFor:enemyFor;
-    let chance = 1; if (encounter > 0) chance = 1 - encounter * (1 - winChance({...st,atk:st.atk+escortPower,arm:st.arm+availableEscorts.reduce((a,x)=>a+stats(x,'defense').arm*.35,0)}, s.hp+availableEscorts.reduce((a,x)=>a+x.hp,0), p.d,(s.shieldHp||0)+availableEscorts.reduce((a,x)=>a+(x.shieldHp||0),0),factory));
-    const col = chance > .85 ? 'ok' : chance > .55 ? 'or' : 'bad';
+    const chance = deliveryChance(o, s, []), col = chanceCls(chance);
     const good = fits && hpOk && fOk;
     h += `<div class="card ${good ? '' : 'dim'}"><div class="row sp"><div class="big">${shipName(s)}</div><button class="btn sm ${good ? 'or' : 'off'}" data-act="dispatch" data-o="${o.id}" data-s="${s.id}">Vyslat</button></div>
       <div class="row sp" style="margin-top:6px;font-size:10px;flex-wrap:wrap"><span class="${fits ? 'mut' : 'bad'}">NOSNOST ${st.cap} kg</span><span class="mut">OKRUH <b style="color:var(--fg)">${mmss(t)}</b></span><span class="${fOk ? 'mut' : 'bad'}">PALIVO ${money(fuel)}</span>
-      <span class="${col}">DORUČENÍ ${Math.round(chance * 100)} %</span></div>${!hpOk ? '<div class="bad" style="font-size:10px;margin-top:4px">Trup pod 30 % – nejdřív oprav.</div>' : ''}</div>`;
+      <span class="${col}" data-chance="${s.id}">DORUČENÍ ${Math.round(chance * 100)} %</span></div>${!hpOk ? '<div class="bad" style="font-size:10px;margin-top:4px">Trup pod 30 % – nejdřív oprav.</div>' : ''}</div>`;
   }
   openModal(h);
 }
@@ -984,7 +1001,7 @@ function boot() {
 }
 
 document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); });
-document.addEventListener('change', e => { if (e.target.id === 'accentPick') render(); });
+document.addEventListener('change', e => { if (e.target.id === 'accentPick') render(); if (e.target.matches && e.target.matches('[data-escort]')) refreshChances(); });
 function init() {
   readSaveSlots();
   showMainMenu();
