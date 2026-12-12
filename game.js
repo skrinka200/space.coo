@@ -782,6 +782,10 @@ const ACT = {
   close: () => closeModal(),
   creativeQty: d => { creativeQty = +d.n; document.querySelectorAll('[data-act=creativeQty]').forEach(b => b.className = 'btn sm ' + (+b.dataset.n === creativeQty ? 'or' : 'ghost')); },
   creativeMoney: d => { if (!S) return; S.money += +d.n; save(); sfx('sale'); render(); toast('+' + money(+d.n), 'ok'); },
+  creativeTokens: d => { if (!S) return; S.tokens += +d.n; save(); sfx('sale'); render(); toast('+' + d.n + ' ◈', 'ok'); },
+  creativeShip: d => { if (!S) return; const b = SHIPS.find(x => x.mk === +d.mk && x.role === d.role); if (!b) return;
+    if (b.capital && S.ships.some(s => s.mk === b.mk)) return toast('Tuhle mateřskou loď už máš', 'bad');
+    S.ships.push(newShip(b.mk, S.nid++, d.role)); save(); sfx('purchase'); render(); toast('Přidána loď ' + shipName(S.ships[S.ships.length - 1]), 'ok'); },
   creativeGive: d => { if (!S || !ITEMS[d.id]) return; invAdd(d.id, creativeQty); save(); sfx('ui'); const el = document.querySelector(`[data-have="${d.id}"]`); if (el) el.textContent = inv(d.id); render(); },
   tipOff: () => { S.tip = false; render(); },
   filterPlanet: d => { ui.filter = d.id === '' ? null : +d.id; ui.screen = 'orders'; render(); $('#view').scrollTop = 0; },
@@ -858,9 +862,13 @@ function showCreative() {
   const types = {}; for (const id of Object.keys(ITEMS)) (types[ITEMS[id].t || 'ostatní'] = types[ITEMS[id].t || 'ostatní'] || []).push(id);
   const sec = Object.entries(types).map(([t, ids]) => `<div class="sec">${t}</div><div class="grid">${ids.map(id => { const it = ITEMS[id];
     return `<button class="cell" data-act="creativeGive" data-id="${id}" style="text-align:left"><div class="row"><div class="ic sm" style="color:${it.c};border-color:${it.c}">${it.k}</div><div class="nm grow">${it.n}</div></div><div class="mut" style="font-size:10px">máš <b data-have="${id}">${inv(id)}</b></div></button>`; }).join('')}</div>`).join('');
+  const shipBtn = b => `<button class="cell" data-act="creativeShip" data-mk="${b.mk}" data-role="${b.capital ? 'cargo' : b.role}" style="text-align:left"><div class="row"><div class="ic sm" style="color:var(--or);border-color:var(--or)">${b.mk}</div><div class="nm grow">${b.n}</div></div></button>`;
+  const shipSec = [['cargo', 'Nákladní lodě'], ['defense', 'Obranné lodě'], ['mining', 'Těžební lodě'], ['capital', 'Mateřské lodě']].map(([r, t]) =>
+    `<div class="sec">${t}</div><div class="grid">${SHIPS.filter(b => r === 'capital' ? b.capital && b.role === 'cargo' : !b.capital && b.role === r).map(shipBtn).join('')}</div>`).join('');
   openModal(`<div class="row sp"><div><h1>Kreativní menu</h1><div class="sub">KLIKNI NA PŘEDMĚT PRO PŘIDÁNÍ</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
     <div class="sec">Peníze</div><div class="btns">${[1000, 10000, 100000, 1000000].map(n => `<button class="btn sm or" data-act="creativeMoney" data-n="${n}">+${money(n)}</button>`).join('')}</div>
-    <div class="sec">Množství předmětů</div><div class="btns" style="margin:10px 0 0">${[1, 10, 100, 1000].map(n => `<button class="btn sm ${creativeQty === n ? 'or' : 'ghost'}" data-act="creativeQty" data-n="${n}">×${n}</button>`).join('')}</div>${sec}`);
+    <div class="sec">Tokeny</div><div class="btns">${[1, 10, 100, 1000].map(n => `<button class="btn sm or" data-act="creativeTokens" data-n="${n}">+${n}◈</button>`).join('')}</div>
+    ${shipSec}<div class="sec">Množství předmětů</div><div class="btns" style="margin:10px 0 0">${[1, 10, 100, 1000].map(n => `<button class="btn sm ${creativeQty === n ? 'or' : 'ghost'}" data-act="creativeQty" data-n="${n}">×${n}</button>`).join('')}</div>${sec}`);
 }
 function redeemSecretCode() {
   const input = $('#secretCode');
@@ -868,7 +876,7 @@ function redeemSecretCode() {
   if (!S) return toast('Nejprve vyber nebo vytvoř uloženou hru.', 'bad');
   const code = input.value.trim().toLowerCase();
   input.value = '';
-  if (code === '123(codes)123') return showCreative();
+  if (code === '123(creative)123') return showCreative();
   toast('Tento kód neznám.', 'bad');
 }
 document.addEventListener('click', e => {
