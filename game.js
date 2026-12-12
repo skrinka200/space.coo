@@ -436,11 +436,9 @@ function moduleSlotHtml(s,slot) {
     </details></div>`;
 }
 const SHIP_PAINTS=[['#ff5a00','Oranžová'],['#22d3ee','Azurová'],['#4d8dff','Modrá'],['#a45cff','Fialová'],['#ff4fa3','Růžová'],['#7dff8a','Zelená'],['#ffd400','Žlutá'],['#ffffff','Bílá']];
-function appearanceHtml(s){const a=s.appearance||{color:'#ff5a00',lights:true,ornament:'none'};const ornaments=[['none','Bez ozdoby'],['stripe','Pruh'],['halo','Prstenec'],['antenna','Anténa']];
+function appearanceHtml(s){const a=s.appearance||{color:'#ff5a00',lights:true,ornament:'none'};
   return `<div class="ship-appearance"><div class="module-slot-title"><b>Vzhled lodi</b><span class="module-current">ULOŽÍ SE AUTOMATICKY</span></div>
-    <div class="appearance-line"><span class="mut">BARVA</span><div class="ship-paints">${SHIP_PAINTS.map(([c,n])=>`<button class="swatch ${a.color===c?'on':''}" style="background:${c}" title="${n}" aria-label="${n}" data-act="shipStyle" data-id="${s.id}" data-key="color" data-value="${c}"></button>`).join('')}</div></div>
-    <div class="appearance-line"><span class="mut">SVĚTLA</span><button class="btn sm ${a.lights?'or':'ghost'}" data-act="shipStyle" data-id="${s.id}" data-key="lights" data-value="${!a.lights}">${a.lights?'Zapnuta':'Vypnuta'}</button></div>
-    <div class="appearance-line"><span class="mut">OZDOBY</span><div class="btns">${ornaments.map(([id,n])=>`<button class="btn sm ${a.ornament===id?'or':'ghost'}" data-act="shipStyle" data-id="${s.id}" data-key="ornament" data-value="${id}">${n}</button>`).join('')}</div></div></div>`;
+    <div class="appearance-line"><span class="mut">BARVA</span><div class="ship-paints">${SHIP_PAINTS.map(([c,n])=>`<button class="swatch ${a.color===c?'on':''}" style="background:${c}" title="${n}" aria-label="${n}" data-act="shipStyle" data-id="${s.id}" data-key="color" data-value="${c}"></button>`).join('')}</div></div></div>`;
 }
 
 /* ---------------- obrazovky ---------------- */
@@ -707,12 +705,12 @@ SCREENS.shop = v => {
   if (ui.shop === 'ships') {
     h+=`<div class="tabs">${[['cargo','Nákladní'],['defense','Obranné'],['mining','Těžební'],['mothership','Mateřské lodě']].map(([r,n])=>`<button class="${ui.shipRole===r?'on':''}" data-act="tab" data-k="shipRole" data-v="${r}">${n}</button>`).join('')}</div>`;
     for (const b of SHIPS.filter(x=>x.capital?ui.shipRole==='mothership'&&x.role==='cargo':x.role===ui.shipRole)) {
-      const own = b.capital ? S.ships.filter(s=>s.mk===b.mk).length : S.ships.filter(s => s.mk === b.mk&&s.role===b.role).length, can = S.money >= b.price && S.tokens >= b.tok&&!own;
+      const own = b.capital ? S.ships.filter(s=>s.mk===b.mk).length : S.ships.filter(s => s.mk === b.mk&&s.role===b.role).length, can = S.money >= b.price && S.tokens >= b.tok&&!(b.capital&&own);
       h += `<div class="card ${can || b.price === 0 ? '' : 'dim'}"><div class="row"><div class="ic" style="width:46px;height:46px;font-size:15px;color:var(--or);border-color:var(--or)">Mk${b.mk}</div>
         <div class="grow"><div class="row sp"><div class="big">${b.n.toUpperCase()}</div>${own ? `<span class="tag w">MÁŠ ${own}×</span>` : ''}</div>
         <div class="sub" style="line-height:1.6">RYCHLOST ×${b.spd.toFixed(2)} · NOSNOST ${b.cap} kg<br>TRUP ${b.hull} · ODOLNOST ${b.arm} · ÚTOK ${b.atk} · PALIVO ×${b.fuel.toFixed(2)}</div></div></div>
       <div class="row sp" style="margin-top:8px"><b class="big">${b.price ? money(b.price) : 'ZDARMA'}${b.tok ? ` <span class="or">+ ${b.tok}◈</span>` : ''}</b>
-        <button class="btn sm ${b.price === 0 ? 'off' : can ? 'or' : 'off'}" data-act="buyShip" data-mk="${b.mk}" data-role="${b.capital?'cargo':b.role}">${b.price === 0 ? 'Startovní' : own ? 'Zakoupeno' : 'Koupit'}</button></div></div>`;
+        <button class="btn sm ${b.price === 0 ? 'off' : can ? 'or' : 'off'}" data-act="buyShip" data-mk="${b.mk}" data-role="${b.capital?'cargo':b.role}">${b.price === 0 ? 'Startovní' : b.capital&&own ? 'Zakoupeno' : 'Koupit'}</button></div></div>`;
     }
   } else if (ui.shop === 'upg') {
     if (ui.fleet == null || !S.ships.find(s => s.id === ui.fleet)) ui.fleet = S.ships[0].id;

@@ -128,10 +128,6 @@ const Mining = (() => {
     // Kokpit; zbraňový modul se projeví pěti výstřely, bez viditelných hlavní na trupu.
     ctx.fillStyle = paint; ctx.fillRect(d.L * .2, -d.W * .16, d.L * .28, d.W * .32);
     if(!d.capital) for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = paint; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
-    if(d.ornament==='stripe'){ctx.save();ctx.strokeStyle=paint;ctx.globalAlpha=.8;ctx.lineWidth=Math.max(2,d.W*.025);ctx.beginPath();ctx.moveTo(-d.L*.52,-d.W*.13);ctx.lineTo(d.L*.52,-d.W*.13);ctx.moveTo(-d.L*.52,d.W*.13);ctx.lineTo(d.L*.52,d.W*.13);ctx.stroke();ctx.restore();}
-    else if(d.ornament==='halo'){ctx.save();ctx.strokeStyle=paint;ctx.globalAlpha=.9;ctx.lineWidth=Math.max(2,d.W*.025);ctx.beginPath();ctx.arc(-d.L*.12,0,d.W*.38,0,Math.PI*2);ctx.stroke();ctx.restore();}
-    else if(d.ornament==='antenna'){ctx.save();ctx.strokeStyle=paint;ctx.lineWidth=Math.max(2,d.W*.018);ctx.beginPath();ctx.moveTo(-d.L*.28,0);ctx.lineTo(-d.L*.48,-d.W*.48);ctx.lineTo(-d.L*.48,-d.W*.7);ctx.stroke();ctx.beginPath();ctx.arc(-d.L*.48,-d.W*.72,Math.max(3,d.W*.04),0,Math.PI*2);ctx.fillStyle=paint;ctx.fill();ctx.restore();}
-    if(d.lights){const pulse=.55+.45*Math.sin(performance.now()/210);const points=d.capital==='prometheus'?[[-.62,-.94],[-.62,.94],[.62,-.24],[.62,.24]]:d.capital==='odyssey'?[[-.72,-.9],[-.72,.9],[.62,-.34],[.62,.34]]:[[-.58,-.75],[-.58,.75],[.58,0]];ctx.save();ctx.fillStyle=paint;ctx.shadowColor=paint;ctx.shadowBlur=8;ctx.globalAlpha=.45+.55*pulse;for(const [x,y] of points){ctx.beginPath();ctx.arc(d.L*x,d.W*y,Math.max(2,d.W*.035),0,Math.PI*2);ctx.fill();}ctx.restore();}
   }
 
   let sd = dims(1), twin = false;
@@ -173,7 +169,7 @@ const Mining = (() => {
     sd = dims(stats.mk, stats.capital); twin = (stats.weaponMod || 0) > 0;
     sd.lasers = twin ? (sd.capital ? 5 : 2) : 1;
     sd.weaponMod=stats.weaponMod||0;sd.shieldMod=stats.shieldMod||0;sd.cargoMod=stats.cargoMod||0;
-    sd.color=stats.appearance?.color;sd.lights=stats.appearance?.lights!==false;sd.ornament=stats.appearance?.ornament||'none';
+    sd.color=stats.appearance?.color;
     ship = {x: WORLD / 2, y: WORLD / 2, vx: 0, vy: 0, a: -Math.PI / 2, tgt: null, tgt2: null};
     ast = []; for (let i = 0; i < 70; i++) ast.push(spawnRock(true));
     stars = []; for (let i = 0; i < 160; i++) stars.push({x: Math.random(), y: Math.random(), z: rnd(.15, .8), s: rnd(.6, 1.8)});
