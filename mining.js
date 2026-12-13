@@ -4,7 +4,7 @@ const Mining = (() => {
   let cv, ctx, W = 0, H = 0, dpr = 1, running = false, raf = 0, last = 0;
   let ship, st, haul, cb, ast = [], stars = [], sparks = [], pops = [];
   let keys = {}, laser = false, joy = {on:false, id:null, ox:0, oy:0, x:0, y:0};
-  let msg = '', msgT = 0, tAcc = 0, tokens = 0, cam = {x:0, y:0};
+  let msg = '', msgT = 0, tAcc = 0, tokens = 0, cam = {x:0, y:0}, bossT = 0, swarmT = 60, bossAlive = false;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const $ = s => document.querySelector(s);
   // Syntetické zvuky přes Web Audio; první uživatelský vstup audio odemkne.
@@ -26,7 +26,8 @@ const Mining = (() => {
         print: [260, 430, .2, .09, 'sine'], complete: [560, 880, .24, .12, 'sine'],
         repair: [340, 560, .2, .08, 'triangle'], upgrade: [380, 760, .24, .10, 'sine'],
         sale: [720, 520, .16, .08, 'sine'], combatWin: [420, 820, .24, .10, 'triangle'],
-        combatFail: [240, 110, .28, .09, 'triangle'], return: [500, 700, .18, .08, 'sine']
+        combatFail: [240, 110, .28, .09, 'triangle'], return: [500, 700, .18, .08, 'sine'],
+        tick: [1400, 1100, .025, .035, 'square'], glitch: [1300, 80, .09, .05, 'sawtooth'], boss: [90, 220, .5, .14, 'sawtooth'], swarm: [300, 1100, .4, .10, 'triangle']
       };
       const [from, to, dur, vol, wave] = presets[kind] || presets.ui;
       const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
@@ -144,18 +145,20 @@ const Mining = (() => {
     for (const r of ROCKS) { if ((x -= r.wt) <= 0) return r; }
     return ROCKS[0];
   }
-  function spawnRock(nearShip) {
+  function spawnRock(nearShip, kind) {
     const r = pickRock();
-    const size = rnd(r.sz[0], r.sz[1]);
+    kind = kind || (Math.random() < .07 ? 'rich' : '');
+    const size = rnd(r.sz[0], r.sz[1]) * (kind === 'boss' ? 2.4 : 1);
     let x, y, tries = 0;
     do {
       x = rnd(80, WORLD - 80); y = rnd(80, WORLD - 80); tries++;
     } while (nearShip && tries < 20 && Math.hypot(x - ship.x, y - ship.y) < 600);
     const n = 9, v = [];
     for (let i = 0; i < n; i++) v.push(rnd(.72, 1.1));
-    const tot = Math.max(1, Math.round(size * r.k));
-    return {t: r.id, x, y, s: size, v, rot: rnd(0, 6.28), vr: rnd(-.25, .25),
-      hp: size * 3 * r.hard, max: size * 3 * r.hard, tot, given: 0,
+    const tot = Math.max(1, Math.round(size * r.k)) * (kind === 'rich' ? 2 : kind === 'boss' ? 3 : 1);
+    const hpK = kind === 'boss' ? 2.2 : kind === 'rich' ? 1.3 : 1;
+    return {kind, t: r.id, x, y, s: size, v, rot: rnd(0, 6.28), vr: rnd(-.25, .25),
+      hp: size * 3 * r.hard * hpK, max: size * 3 * r.hard * hpK, tot, given: 0,
       dx: rnd(-6, 6), dy: rnd(-6, 6)};
   }
 
@@ -172,6 +175,7 @@ const Mining = (() => {
     sd.color=stats.appearance?.color;
     ship = {x: WORLD / 2, y: WORLD / 2, vx: 0, vy: 0, a: -Math.PI / 2, tgt: null, tgt2: null};
     ast = []; for (let i = 0; i < 70; i++) ast.push(spawnRock(true));
+    ast[0] = spawnRock(true, 'boss'); bossT = 0; swarmT = rnd(35, 70); bossAlive = true;
     stars = []; for (let i = 0; i < 160; i++) stars.push({x: Math.random(), y: Math.random(), z: rnd(.15, .8), s: rnd(.6, 1.8)});
     sparks = []; pops = []; laser = false; joy.on = false;
     say('Táhni vlevo = pohyb · drž TĚŽIT u asteroidu');
@@ -227,7 +231,10 @@ const Mining = (() => {
       playSfx('break');
       if (a.t === 'ropadium' && Math.random() < .3) { tokens++; playSfx('rare'); say('◈ NALEZEN VZÁCNÝ TOKEN!'); pops.push({x: a.x, y: a.y, t: '+1 ◈', c: SPACECO_THEME.accent, l: 1.6}); uiHud(); }
       for (let i = 0; i < 14; i++) sparks.push({x: a.x, y: a.y, vx: rnd(-120, 120), vy: rnd(-120, 120), l: .8, c: ITEMS[a.t].c});
-      ast[ast.indexOf(a)] = spawnRock(true);
+      if (a.kind === 'boss') { const n = 1 + Math.floor(Math.random() * 2); tokens += n; bossAlive = false; bossT = rnd(60, 100); playSfx('rare'); say('OBŘÍ ASTEROID ZNIČEN! +' + n + ' ◈'); pops.push({x: a.x, y: a.y, t: '+' + n + ' ◈', c: SPACECO_THEME.accent, l: 2}); uiHud();
+        for (let i = 0; i < 30; i++) sparks.push({x: a.x, y: a.y, vx: rnd(-260, 260), vy: rnd(-260, 260), l: 1.2, c: SPACECO_THEME.accent}); }
+      else if (a.kind === 'rich') { playSfx('rare'); pops.push({x: a.x, y: a.y - 8, t: 'BONUS ×2', c: '#ffd400', l: 1.4}); }
+      ast[ast.indexOf(a)] = spawnRock(true, a.kind === 'boss' ? '' : undefined);
       if (ship.tgt === a) ship.tgt = null; if (ship.tgt2 === a) ship.tgt2 = null;
     }
     return true;
@@ -260,6 +267,11 @@ const Mining = (() => {
       while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
       ship.a += da * (1 - Math.exp(-9 * dt));
     }
+    // zvláštní události: obří asteroid a meteorický roj
+    if (!bossAlive && (bossT -= dt) <= 0) { const i = ast.findIndex(a => a !== ship.tgt && a !== ship.tgt2 && !a.kind); if (i >= 0) { ast[i] = spawnRock(true, 'boss'); bossAlive = true; say('OBŘÍ ASTEROID NA RADARU'); playSfx('boss'); } }
+    if ((swarmT -= dt) <= 0) { swarmT = rnd(60, 110); let n = 0;
+      for (let i = 0; i < ast.length && n < 6; i++) { const a = ast[i]; if (a === ship.tgt || a === ship.tgt2 || a.kind) continue; if (Math.random() < .2) { const g = spawnRock(false, 'rich'), an = rnd(0, 6.28), d = rnd(350, 750); g.x = Math.min(WORLD - 80, Math.max(80, ship.x + Math.cos(an) * d)); g.y = Math.min(WORLD - 80, Math.max(80, ship.y + Math.sin(an) * d)); ast[i] = g; n++; } }
+      if (n) { say('METEORICKÝ ROJ! BOHATÉ ASTEROIDY V DOSAHU'); playSfx('swarm'); } }
     // asteroidy
     for (const a of ast) { a.x += a.dx * dt; a.y += a.dy * dt; a.rot += a.vr * dt;
       if (a.x < 40 || a.x > WORLD - 40) a.dx *= -1; if (a.y < 40 || a.y > WORLD - 40) a.dy *= -1;
@@ -331,11 +343,12 @@ const Mining = (() => {
     for (const a of ast) {
       const sx = a.x - cam.x, sy = a.y - cam.y;
       if (sx < -90 || sx > W + 90 || sy < -90 || sy > H + 90) continue;
-      const it = ITEMS[a.t], rare = it.r >= 6;
+      const it = ITEMS[a.t], rare = it.r >= 6 || !!a.kind;
       poly(a);
       ctx.fillStyle = '#0b0b0b'; ctx.fill();
-      ctx.lineWidth = rare ? 2.5 : 1.6; ctx.strokeStyle = it.c;
-      if (rare) { ctx.shadowColor = it.c; ctx.shadowBlur = 14 + Math.sin(tm / 200) * 6; }
+      ctx.lineWidth = rare ? 2.5 : 1.6; ctx.strokeStyle = a.kind === 'boss' ? SPACECO_THEME.accent : a.kind === 'rich' ? '#ffd400' : it.c;
+      if (a.kind === 'boss') ctx.lineWidth = 4;
+      if (rare) { ctx.shadowColor = a.kind === 'boss' ? SPACECO_THEME.accent : a.kind === 'rich' ? '#ffd400' : it.c; ctx.shadowBlur = 14 + Math.sin(tm / 200) * 6; }
       ctx.stroke(); ctx.shadowBlur = 0;
       // šrafy (ruda uvnitř)
       ctx.fillStyle = it.c; ctx.globalAlpha = .22 + .5 * (a.hp / a.max) * .3;
@@ -345,7 +358,7 @@ const Mining = (() => {
       if (a === ship.tgt) {
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; const r = a.s + 12;
         ctx.strokeRect(sx - r, sy - r, r * 2, r * 2);
-        ctx.fillStyle = '#fff'; ctx.font = '10px ui-monospace,monospace'; ctx.fillText(it.n.toUpperCase(), sx - r, sy - r - 4);
+        ctx.fillStyle = '#fff'; ctx.font = '10px ui-monospace,monospace'; ctx.fillText((a.kind === 'boss' ? 'OBŘÍ ' : a.kind === 'rich' ? 'BOHATÝ ×2 ' : '') + it.n.toUpperCase(), sx - r, sy - r - 4);
       }
     }
     // lasery – vycházejí z hlavní lodi (jeden z přídě, s modulem zbraně dva z křídel)
@@ -390,7 +403,7 @@ const Mining = (() => {
       const dx = (a.x - ship.x) / 1500 * rr, dy = (a.y - ship.y) / 1500 * rr;
       if (dx * dx + dy * dy > rr * rr) continue;
       const it = ITEMS[a.t];
-      ctx.fillStyle = it.c; const z = it.r >= 6 ? 3.5 : 1.8; ctx.fillRect(rx + dx - z / 2, ry + dy - z / 2, z, z);
+      ctx.fillStyle = it.c; const z = a.kind === 'boss' ? 6 : (it.r >= 6 || a.kind) ? 3.5 : 1.8; if (a.kind) ctx.fillStyle = a.kind === 'boss' ? SPACECO_THEME.accent : '#ffd400'; ctx.fillRect(rx + dx - z / 2, ry + dy - z / 2, z, z);
     }
     ctx.fillStyle = '#fff'; ctx.fillRect(rx - 2, ry - 2, 4, 4);
   }

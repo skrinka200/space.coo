@@ -477,6 +477,9 @@ SCREENS.settings = v => {
   v.innerHTML = `<div class="hd"><div><h1>Nastavení</h1><div class="sub">ZVUK, POSTUP A TAJNÉ KÓDY</div></div>${S?'':'<button class="btn sm ghost" data-act="mainMenu">← MENU</button>'}</div>
     <div class="card settings-card"><div class="row sp"><div><h2>Zvukové efekty</h2><p>Zapni nebo vypni herní zvuky. Volba se uloží.</p></div>
     <button class="btn ${soundOn ? 'or' : 'ghost'}" data-act="sfxToggle">${soundOn ? 'SFX zapnuto' : 'SFX vypnuto'}</button></div></div>
+    <div class="card settings-card"><div class="row sp"><div><h2>Hudba</h2><p>Klidná ambientní hudba na pozadí. Volba se uloží.</p></div>
+    <button class="btn ${window.SPACECO_MUSIC && SPACECO_MUSIC.on ? 'or' : 'ghost'}" data-act="musicToggle">${window.SPACECO_MUSIC && SPACECO_MUSIC.on ? 'Hudba zapnuta' : 'Hudba vypnuta'}</button></div>
+    <div class="row" style="margin-top:10px;gap:10px"><span class="mut" style="font-size:11px">HLASITOST</span><input type="range" id="musicVol" min="0" max="100" value="${Math.round((window.SPACECO_MUSIC ? SPACECO_MUSIC.vol : .5) * 100)}" style="flex:1;accent-color:var(--or)"></div></div>
     <div class="card settings-card"><h2>Vzhled hry</h2><p>Vyber tmavý nebo světlý režim. Volba zůstane uložená i po zavření hry.</p>
     <div class="theme-options"><button class="btn ${SPACECO_THEME.mode==='dark'?'or':'ghost'}" data-act="themeMode" data-mode="dark" aria-pressed="${SPACECO_THEME.mode==='dark'}">☾ Tmavý</button>
     <button class="btn ${SPACECO_THEME.mode==='light'?'or':'ghost'}" data-act="themeMode" data-mode="light" aria-pressed="${SPACECO_THEME.mode==='light'}">☀ Světlý</button></div></div>
@@ -485,6 +488,8 @@ SCREENS.settings = v => {
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">ZVUK</span><div><b>Hudba a zvuky načítání</b><p>Ambientní hudba na pozadí (v nastavení ji vypneš a upravíš hlasitost). Načítání má zvuky terminálu a glitche. Zvuk se spustí až po prvním doteku, jinak ho prohlížeč zablokuje.</p></div></div>
+      <div class="changelog-entry"><span class="changelog-label">TĚŽBA</span><div><b>Bohaté a obří asteroidy, meteorický roj</b><p>Zlaté bohaté asteroidy dávají dvojnásobek rudy. Obří asteroid dává tokeny a po zničení se po čase objeví nový. Meteorický roj občas přivede několik bohatých asteroidů k lodi.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">STYL</span><div><b>Glitch při načítání</b><p>Na načítací obrazovce problikávají systémové texty a logo se krátce rozsype. Jinde ve hře se glitch nezobrazuje.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">IKONA</span><div><b>Ikona hry mění barvu</b><p>Ikona hry na úvodní obrazovce a v nastavení má barvu podle nastavení rozhraní. Ikona na ploše telefonu zůstává čistá, původní.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">OBRÁZKY</span><div><b>Obrázky předmětů a lodí</b><p>Suroviny, výrobky, stroje, moduly i lodě mají vlastní obrázek. Loď se vzhledem mění podle Mk. Obrázky jsou i v kreativním menu.</p></div></div>
@@ -882,6 +887,7 @@ const ACT = {
     S.money += v.money; S.tokens += v.tok; sfx('sale'); log(`Prodána loď <b>${shipName(s)}</b> za ${money(v.money)}`); toast(`Prodáno: ${shipName(s)} · +${money(v.money)}${v.tok ? ' +' + v.tok + ' ◈' : ''}`, 'ok'); render(); },
   accent: d => { SPACECO_THEME.set(d.c); sfx('ui'); render(); },
   themeMode: d => { SPACECO_THEME.setMode(d.mode); sfx('ui'); render(); },
+  musicToggle: () => { if (window.SPACECO_MUSIC) SPACECO_MUSIC.toggle(); render(); },
   sfxToggle: () => { if (window.SPACECO_SFX) window.SPACECO_SFX.toggle(); render(); },
   redeemCode: () => redeemSecretCode(),
   saveMenu: () => showSaveSlots(),
@@ -1015,7 +1021,7 @@ function boot() {
     'ARMING DEFENSE TURRETS ..... OK', 'ENEMY SIGNATURES DETECTED .. WARN', 'PIRATE ACTIVITY IN SECTOR 4 . WARN', 'ROUTING ESCORT PROTOCOLS .... OK',
     'RESTORING SAVE SLOTS ....... OK', 'APPLYING INTERFACE THEME ... OK', 'STARTING CLOCK ............. OK', 'ALL SYSTEMS NOMINAL', 'READY.'];
   const el = $('#bootlog'), f = $('#bootfill'); let i = 0; const shown = [];
-  const iv = setInterval(() => { shown.push(lines[i++]); if (shown.length > 30) shown.shift(); el.textContent = shown.join('\n') + '\n'; f.style.width = (i / lines.length * 100) + '%';
+  const iv = setInterval(() => { sfx(lines[i].includes('WARN') ? 'blocked' : 'tick'); shown.push(lines[i++]); if (shown.length > 30) shown.shift(); el.textContent = shown.join('\n') + '\n'; f.style.width = (i / lines.length * 100) + '%';
     if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => { $('#boot').remove(); resetMainMenuIdle(); }, 600); }, 350); } }, 130);
 }
 
@@ -1045,7 +1051,7 @@ function startGlitch() {
         const el = document.createElement('div'), t = pickOne(pool)();
         el.className = 'gl' + (R(6) === 0 ? ' big' : '') + (R(3) === 0 ? ' dim' : '');
         el.style.left = (3 + R(55)) + '%'; el.style.top = (8 + R(82)) + '%'; el.style.setProperty('--d', (1.1 + Math.random() * 1.4).toFixed(2) + 's');
-        box.appendChild(el); scramble(el, t); setTimeout(() => el.remove(), 2700);
+        box.appendChild(el); scramble(el, t); if (k === 0) sfx('glitch'); setTimeout(() => el.remove(), 2700);
       }
       if (R(5) === 0) { const sl = document.createElement('div'); sl.className = 'scanline-glitch'; sl.style.top = R(100) + '%'; box.appendChild(sl); setTimeout(() => sl.remove(), 600); }
       if (R(2) === 0) { const b = document.querySelector('#boot .bootname') || document.querySelector('#boot .bootlogo'); if (b) { b.classList.remove('glitching'); void b.offsetWidth; b.classList.add('glitching'); setTimeout(() => b.classList.remove('glitching'), 400); } }
@@ -1055,7 +1061,7 @@ function startGlitch() {
   setTimeout(spawn, 250);
 }
 
-document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); });
+document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); if (e.target.id === 'musicVol' && window.SPACECO_MUSIC) SPACECO_MUSIC.setVol(e.target.value / 100); });
 document.addEventListener('change', e => { if (e.target.id === 'accentPick') render(); if (e.target.matches && e.target.matches('[data-escort]')) refreshChances(); });
 function init() {
   readSaveSlots();
