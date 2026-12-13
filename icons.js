@@ -83,37 +83,4 @@
     return `<svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true">${s}</g></svg>`;
   }
   window.SPACECO_ART = { itemArt, shipArt };
-
-  // ikona hry: přebarví nahranou ikonu podle zvolené barvy rozhraní
-  const srcCache = {};
-  function loadIcon(size) {
-    return srcCache[size] || (srcCache[size] = new Promise((res, rej) => {
-      const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = `./icon-${size}.png`;
-    }));
-  }
-  async function tinted(size, hex) {
-    const im = await loadIcon(size), c = document.createElement('canvas'); c.width = c.height = size;
-    const x = c.getContext('2d'); x.drawImage(im, 0, 0, size, size);
-    const d = x.getImageData(0, 0, size, size), p = d.data;
-    const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
-    for (let i = 0; i < p.length; i += 4) {
-      const t = Math.min(1, Math.max(p[i], p[i + 1], p[i + 2]) / 255);   // jas = míra „rakety“ proti černému pozadí
-      p[i] = r * t; p[i + 1] = g * t; p[i + 2] = b * t; p[i + 3] = 255;
-    }
-    x.putImageData(d, 0, 0); return c.toDataURL('image/png');
-  }
-  let busy = 0;
-  async function recolorIcons() {
-    const hex = (window.SPACECO_THEME && SPACECO_THEME.accent) || '#ff5a00', my = ++busy;
-    try {
-      const [u192, u512] = await Promise.all([tinted(192, hex), tinted(512, hex)]);
-      if (my !== busy) return; SPACECO_ART.lastIcon = u192;
-      document.querySelectorAll('.bootlogo,.gameicon').forEach(i => { i.src = u512; });
-    } catch (e) { /* např. file:// – zůstane původní ikona */ }
-  }
-  window.SPACECO_ART.recolorIcons = recolorIcons;
-  if (window.SPACECO_THEME) {
-    const orig = SPACECO_THEME.set; SPACECO_THEME.set = function (c) { orig.call(SPACECO_THEME, c); recolorIcons(); };
-  }
-  recolorIcons();
 })();
