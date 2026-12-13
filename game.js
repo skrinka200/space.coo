@@ -453,14 +453,19 @@ function needHtml(need, mul = 1) {
   return `<div class="need">${Object.keys(need).map(k => { const n = need[k] * mul, ok = inv(k) >= n;
     return `<span class="${ok ? 'ok' : 'bad'}">${ITEMS[k].n} ${short(inv(k))}/${short(n)}</span>`; }).join('')}</div>`;
 }
+const SLOT_TITLE={shield:'Štít',cargo:'Nákladní prostor',weapon:'Zbraň'}, SLOT_GLYPH={shield:'▣',cargo:'▤',weapon:'✦'};
 function moduleSlotHtml(s,slot) {
-  const installed=s.modules?.[slot], options=Object.keys(MODULES).filter(id=>MODULES[id].slot===slot && (inv(id)>0 || id===installed));
-  const title={shield:'Štít',cargo:'Nákladní prostor',weapon:'Zbraň'}[slot];
-  return `<div class="module-slot"><div class="module-slot-title"><span class="module-dot">${installed?'●':'○'}</span><b>${title}</b><span class="module-current">${installed?ITEMS[installed].n:'PRÁZDNÝ SLOT'}</span></div>
-    <details class="module-picker"><summary><span>${installed?'Změnit modul':'Vybrat modul'}</span><span class="picker-arrow">▾</span></summary>
-      <div class="module-options">${options.length?options.map(id=>`<button class="module-option ${id===installed?'equipped':''}" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-module="${id}"><span class="module-option-name">${ITEMS[id].n}</span><span class="module-option-count">MÁŠ ${inv(id)}${id===installed?' · NASAZENO':''}</span></button>`).join(''):'<div class="module-empty">Nemáš vyrobené moduly tohoto typu.</div>'}
-      ${installed?`<button class="module-option module-remove" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-module="">Odebrat modul</button>`:''}</div>
-    </details></div>`;
+  const installed=s.modules?.[slot];
+  return `<div class="module-slot slotline"><button class="slotbox ${installed?'full':''}" data-act="slotOpen" data-id="${s.id}" data-slot="${slot}" title="${SLOT_TITLE[slot]}"${installed?` style="border-color:${ITEMS[installed].c}"`:''}>
+      ${installed?icon(installed):`<span class="slotghost">${SLOT_GLYPH[slot]}</span>`}</button>
+    <div class="grow"><div class="module-slot-title"><b>${SLOT_TITLE[slot]}</b></div><div class="module-current" style="margin-left:0">${installed?ITEMS[installed].n:'PRÁZDNÝ SLOT · KLIKNI A VYBER'}</div></div></div>`;
+}
+function slotPickerHtml(s,slot) {
+  const installed=s.modules?.[slot], ids=Object.keys(MODULES).filter(id=>MODULES[id].slot===slot && (inv(id)>0 || id===installed)).sort((x,y)=>MODULES[x].level-MODULES[y].level);
+  return `<div class="row sp"><div><h1>${SLOT_TITLE[slot]}</h1><div class="sub">${shipName(s)} · VYBER MODUL</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
+    <div class="slotgrid">${ids.map(id=>`<button class="slotitem ${id===installed?'on':''}" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-module="${id}" title="${ITEMS[id].n}">${icon(id)}<span class="slotcnt">${id===installed?'✔':'×'+short(inv(id))}</span></button>`).join('')}</div>
+    ${ids.length?'':'<div class="empty" style="margin-top:10px">Nemáš vyrobené moduly tohoto typu. Vyrob je v Dílně.</div>'}
+    ${installed?`<button class="btn ghost" style="width:100%;margin-top:10px" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-module="">Odebrat modul</button>`:''}`;
 }
 const SHIP_PAINTS=[['#ff5a00','Oranžová'],['#22d3ee','Azurová'],['#4d8dff','Modrá'],['#a45cff','Fialová'],['#ff4fa3','Růžová'],['#7dff8a','Zelená'],['#ffd400','Žlutá'],['#ffffff','Bílá']];
 function appearanceHtml(s){const a=s.appearance||{color:'#ff5a00',lights:true,ornament:'none'};
@@ -488,6 +493,7 @@ SCREENS.settings = v => {
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">LODĚ</span><div><b>Sloty na moduly</b><p>Moduly se vybírají jako sloty v Minecraftu: klikni na čtvercový slot a v nabídce vyber obrázek modulu (štít, zbraň nebo nákladní prostor podle role lodi). Nasazený modul poznáš podle ✔, odebereš ho tlačítkem dole.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">ZVUK</span><div><b>Hudba a zvuky načítání</b><p>Ambientní hudba na pozadí (v nastavení ji vypneš a upravíš hlasitost). Načítání má zvuky terminálu a glitche. Zvuk se spustí až po prvním doteku, jinak ho prohlížeč zablokuje.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">TĚŽBA</span><div><b>Bohaté a obří asteroidy, meteorický roj</b><p>Zlaté bohaté asteroidy dávají dvojnásobek rudy. Obří asteroid dává tokeny a po zničení se po čase objeví nový. Meteorický roj občas přivede několik bohatých asteroidů k lodi.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">STYL</span><div><b>Glitch při načítání</b><p>Na načítací obrazovce problikávají systémové texty a logo se krátce rozsype. Jinde ve hře se glitch nezobrazuje.</p></div></div>
@@ -838,11 +844,12 @@ const ACT = {
   pspd: () => { if (S.pspd >= 5 || S.money < pspdCost()) return; S.money -= pspdCost(); S.pspd++; sfx('upgrade'); toast('Tiskárny zrychleny', 'ok'); render(); },
   buyShip: d => { const b = SHIPS.find(x=>x.mk===+d.mk&&x.role===d.role); if (!b||!b.price) return; if (b.capital&&S.ships.some(s=>s.mk===b.mk)) return toast('Tuhle mateřskou loď už máš', 'bad'); if (S.money < b.price || S.tokens < b.tok) return toast('Nemáš dost prostředků', 'bad');
     S.money -= b.price; S.tokens -= b.tok; S.ships.push(newShip(b.mk, S.nid++,b.role)); sfx('purchase'); toast(`Koupena loď Mk${b.mk} ${b.n}`, 'ok'); log(`Koupena loď <b>Mk${b.mk} ${b.n}</b>`); render(); },
+  slotOpen: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m) return toast('Loď je na cestě', 'bad'); sfx('ui'); openModal(slotPickerHtml(s, d.slot)); },
   moduleEquip: d => {const s=S.ships.find(x=>x.id===+d.id),slot=d.slot,id=d.module||null;if(!s||s.m||!shipConfig(s).slots.includes(slot))return;
     if(id&&(!MODULES[id]||MODULES[id].slot!==slot||inv(id)<1))return toast('Modul nelze nasadit','bad');const old=s.modules[slot];if(old===id)return;
     if(id)invAdd(id,-1);if(old)invAdd(old,1);s.modules[slot]=id;
     if(slot==='shield'){const before=stats(s).shieldMax;s.shieldHp=Math.min(before,(s.shieldHp||0)+(before-(MODULES[old]?.level||0)*35));}
-    save();sfx('upgrade');toast(id?'Modul nasazen':'Modul odebrán','ok');render();},
+    save();sfx('upgrade');toast(id?'Modul nasazen':'Modul odebrán','ok');closeModal();render();},
   shipStyle: d => {const s=S.ships.find(x=>x.id===+d.id),key=d.key,value=d.value;if(!s||!['color','lights','ornament'].includes(key))return;
     s.appearance=Object.assign({color:'#ff5a00',lights:true,ornament:'none'},s.appearance);
     if(key==='color'&&SHIP_PAINTS.some(x=>x[0]===value))s.appearance.color=value;
