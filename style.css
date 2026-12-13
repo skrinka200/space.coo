@@ -299,3 +299,27 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 .ic.big46{width:46px;height:46px;padding:4px;color:var(--or)}
 .shipbig{display:flex;align-items:center;gap:8px}
 .shipbig .ic{width:26px;height:26px;padding:2px}
+
+/* glitch texty */
+#glitch{position:fixed;inset:0;z-index:130;pointer-events:none;overflow:hidden;font-family:var(--mono,monospace)}
+.gl{position:absolute;font-size:9px;letter-spacing:.06em;white-space:nowrap;color:var(--or);opacity:0;text-shadow:1px 0 rgba(255,40,80,.7),-1px 0 rgba(40,220,255,.7);animation:glln var(--d,1.6s) steps(1,end) forwards}
+.gl.big{font-size:12px}
+.gl.dim{color:var(--dim)}
+@keyframes glln{
+  0%{opacity:0;transform:translateX(0)} 6%{opacity:.85;transform:translateX(-3px) skewX(-8deg)} 10%{opacity:.35;transform:translateX(4px)}
+  14%{opacity:.9;transform:translateX(0)} 40%{opacity:.7;transform:translateX(0)} 44%{opacity:.2;transform:translateX(-2px) skewX(6deg)} 48%{opacity:.8;transform:translateX(0)}
+  80%{opacity:.5} 90%{opacity:.25;transform:translateX(2px)} 100%{opacity:0}
+}
+.glitching{animation:glbrand .34s steps(1,end)}
+@keyframes glbrand{
+  0%{transform:translate(0);text-shadow:none;clip-path:inset(0)}
+  15%{transform:translate(-3px,1px);text-shadow:2px 0 rgba(255,40,80,.9),-2px 0 rgba(40,220,255,.9);clip-path:inset(0 0 55% 0)}
+  30%{transform:translate(3px,-1px);clip-path:inset(45% 0 0 0)}
+  45%{transform:translate(-2px,0);clip-path:inset(20% 0 40% 0);text-shadow:-2px 0 rgba(255,40,80,.9),2px 0 rgba(40,220,255,.9)}
+  60%{transform:translate(2px,1px);clip-path:inset(0)}
+  80%{transform:translate(-1px,0);text-shadow:1px 0 rgba(255,40,80,.7),-1px 0 rgba(40,220,255,.7)}
+  100%{transform:none;text-shadow:none;clip-path:inset(0)}
+}
+.scanline-glitch{position:absolute;left:0;right:0;height:2px;background:var(--or);opacity:.25;animation:glscan .5s steps(1,end) forwards}
+@keyframes glscan{0%{opacity:.35}30%{opacity:0}45%{opacity:.25}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#glitch{display:none}.glitching{animation:none}}

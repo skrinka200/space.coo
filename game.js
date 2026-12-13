@@ -485,6 +485,7 @@ SCREENS.settings = v => {
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">STYL</span><div><b>Glitchující terminálové texty</b><p>Po celé hře občas problikne systémový text a logo se krátce rozsype. Na mobilu s vypnutými animacemi se nezobrazuje.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">IKONA</span><div><b>Ikona hry mění barvu</b><p>Ikona hry na úvodní obrazovce a v nastavení má barvu podle nastavení rozhraní. Ikona na ploše telefonu zůstává čistá, původní.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">OBRÁZKY</span><div><b>Obrázky předmětů a lodí</b><p>Suroviny, výrobky, stroje, moduly i lodě mají vlastní obrázek. Loď se vzhledem mění podle Mk. Obrázky jsou i v kreativním menu.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">ROZHRANÍ</span><div><b>Zkrácená čísla</b><p>Peníze, suroviny a hmotnosti se zobrazují zkráceně: 1 000 jako 1K, 1 000 000 jako 1M.</p></div></div>
@@ -1018,12 +1019,48 @@ function boot() {
     if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => { $('#boot').remove(); resetMainMenuIdle(); }, 600); }, 350); } }, 130);
 }
 
+
+// glitchující terminálové texty po celé hře
+function startGlitch() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.id = 'glitch'; box.setAttribute('aria-hidden', 'true'); document.body.appendChild(box);
+  const R = n => Math.floor(Math.random() * n), pickOne = a => a[R(a.length)];
+  const hex = n => Array.from({length: n}, () => R(16).toString(16)).join('').toUpperCase();
+  const pool = [
+    () => 'SIGNAL LOST ... RETRY', () => 'UPLINK 0x' + hex(4) + ' DROPPED', () => 'ERR_' + hex(3) + ': PACKET CORRUPT', () => 'RELAY-' + (1 + R(9)) + ' >> NO CARRIER',
+    () => 'SCANNING SECTOR ' + (1 + R(22)), () => 'ENEMY SIGNATURE ?? ' + hex(2), () => 'CARGO HASH ' + hex(8), () => 'FLEET REGISTRY SYNC ' + (60 + R(40)) + '%',
+    () => 'SHIELD CAP ' + (20 + R(80)) + '% // OK', () => 'WARP COIL TEMP ' + (300 + R(400)) + 'K', () => 'MEM 0x' + hex(6) + ' ' + hex(8), () => 'PIRATES NEAR NODE ' + (1 + R(22)),
+    () => 'TRANSLATING ALIEN DIALECT ...', () => 'AUTOPILOT: STANDBY', () => 'PRINTER QUEUE CHECK ... OK', () => 'DECRYPT ' + hex(12), () => 'SPACE.CO // v1.0 // ' + hex(4),
+    () => 'ORBIT DRIFT +' + (R(90) / 10).toFixed(1) + '°', () => 'FUEL LINE PRESSURE ' + (80 + R(40)), () => 'NOISE ' + '▒▓█░'.repeat(2 + R(4)).slice(0, 4 + R(8))
+  ];
+  const chars = '█▓▒░#$%&@01<>/\\|=+*';
+  const scramble = (el, text) => { let i = 0; const iv = setInterval(() => { i++; el.textContent = text.slice(0, Math.floor(i * text.length / 8)) + Array.from({length: Math.max(0, text.length - Math.floor(i * text.length / 8))}, () => chars[R(chars.length)]).join('').slice(0, 6);
+    if (i >= 8) { clearInterval(iv); el.textContent = text; } }, 45); };
+  function spawn() {
+    const mining = typeof Mining !== 'undefined' && Mining.running;
+    if (!document.hidden && !mining) {
+      const n = 1 + (R(4) === 0 ? 1 + R(2) : 0);
+      for (let k = 0; k < n; k++) {
+        const el = document.createElement('div'), t = pickOne(pool)();
+        el.className = 'gl' + (R(6) === 0 ? ' big' : '') + (R(3) === 0 ? ' dim' : '');
+        el.style.left = (3 + R(55)) + '%'; el.style.top = (8 + R(82)) + '%'; el.style.setProperty('--d', (1.1 + Math.random() * 1.4).toFixed(2) + 's');
+        box.appendChild(el); scramble(el, t); setTimeout(() => el.remove(), 2700);
+      }
+      if (R(5) === 0) { const sl = document.createElement('div'); sl.className = 'scanline-glitch'; sl.style.top = R(100) + '%'; box.appendChild(sl); setTimeout(() => sl.remove(), 600); }
+      if (R(4) === 0) { const b = document.querySelector('#mainMenu:not([hidden]) .menu-brand') || document.querySelector('#top .brand'); if (b) { b.classList.remove('glitching'); void b.offsetWidth; b.classList.add('glitching'); setTimeout(() => b.classList.remove('glitching'), 400); } }
+    }
+    setTimeout(spawn, 700 + R(2300));
+  }
+  setTimeout(spawn, 1500);
+}
+
 document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); });
 document.addEventListener('change', e => { if (e.target.id === 'accentPick') render(); if (e.target.matches && e.target.matches('[data-escort]')) refreshChances(); });
 function init() {
   readSaveSlots();
   showMainMenu();
   boot();
+  startGlitch();
   ['pointermove','pointerdown','keydown','touchstart'].forEach(type=>document.addEventListener(type,resetMainMenuIdle,{passive:true}));
   setInterval(tick, 500); setInterval(save, 4000);
   addEventListener('pagehide', save);
