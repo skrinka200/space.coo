@@ -291,3 +291,11 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 :root[data-theme="light"] .swatch.on,:root[data-theme="light"] .swatch-custom.on{border-color:var(--fg);box-shadow:inset 0 0 0 2px var(--bg)}
 :root[data-theme="light"] .bar.w i{background:var(--or)}
 :root[data-theme="light"] .module-option.module-remove{color:var(--bad)}
+
+.ic.art{padding:3px;position:relative}
+.ic.art.sm{padding:2px}
+.ic.art svg{display:block}
+.ic.art.ship{border:1px solid var(--line);color:var(--or)}
+.ic.big46{width:46px;height:46px;padding:4px;color:var(--or)}
+.shipbig{display:flex;align-items:center;gap:8px}
+.shipbig .ic{width:26px;height:26px;padding:2px}

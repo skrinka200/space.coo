@@ -439,7 +439,8 @@ function tickPrint() {
 }
 
 /* ---------------- UI základy ---------------- */
-const icon = (id, sm) => { const it = ITEMS[id]; return `<div class="ic${sm ? ' sm' : ''}" style="color:${it.c};border-color:${it.c}">${it.k}</div>`; };
+const icon = (id, sm) => { const it = ITEMS[id]; return `<div class="ic art${sm ? ' sm' : ''}" style="color:${it.c};border-color:${it.c}" title="${it.n}">${SPACECO_ART.itemArt(id, it)}</div>`; };
+const shipIc = (s, sm) => `<span class="ic art ship${sm ? ' sm' : ''}" style="color:${s.appearance?.color || '#ff5a00'}">${SPACECO_ART.shipArt(s.mk, s.appearance?.color || SPACECO_THEME.accent, s.role)}</span>`;
 const dng = d => `<span class="dng">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span>`;
 function toast(t, cls) {
   const e = document.createElement('div'); e.className = 'toast ' + (cls || ''); e.textContent = t;
@@ -484,6 +485,7 @@ SCREENS.settings = v => {
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">OBRÁZKY</span><div><b>Obrázky předmětů a lodí</b><p>Suroviny, výrobky, stroje, moduly i lodě mají vlastní obrázek. Loď se vzhledem mění podle Mk. Obrázky jsou i v kreativním menu.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">ROZHRANÍ</span><div><b>Zkrácená čísla</b><p>Peníze, suroviny a hmotnosti se zobrazují zkráceně: 1 000 jako 1K, 1 000 000 jako 1M.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">ZAKÁZKY</span><div><b>Šance doručení podle doprovodu</b><p>Bez vybraného obranného doprovodu se ukazuje šance jen se samotnou nákladní lodí. Po zaškrtnutí obranných lodí se procenta hned přepočítají.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">SUROVINY</span><div><b>Nové minerály a výrobky</b><p>Přibyly nové těžitelné suroviny a recepty do dílny. Některé využiješ také na moduly a zakázky.</p></div></div>
@@ -530,7 +532,7 @@ SCREENS.map = v => {
       else { status = `<span class="or">← návrat</span> <span class="mut">za</span> <span data-cd="${mission.tBack}" class="mono"></span>`; bar = `<div class="bar w" style="margin-top:6px"><i data-pr="${mission.tOut},${mission.tBack}"></i></div>`; } }
     } else status = s.auto ? `<span class="or">AUTO TĚŽBA · ${ITEMS[s.auto.ore].n}</span>` : `<span class="ok">V HANGÁRU</span>`;
     const hpPct = s.hp / st.hullMax * 100, dmg = st.hullMax - s.hp;
-    h += `<div class="card ${s.m ? '' : 'dim'}"><div class="row sp"><div class="grow"><div class="big">${shipName(s)}</div><div style="font-size:11px;margin-top:3px">${status}</div></div>
+    h += `<div class="card ${s.m ? '' : 'dim'}"><div class="row sp"><div class="grow"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div style="font-size:11px;margin-top:3px">${status}</div></div>
       ${dmg > 0 && !s.m ? `<button class="btn sm or" data-act="repair" data-id="${s.id}">Opravit ${money(Math.ceil(dmg * 1.5))}</button>` : ''}</div>${bar}
       <div class="row sp" style="margin-top:6px;font-size:10px"><span class="mut">TRUP</span><div class="bar grow" style="${hpPct < 35 ? '' : ''}"><i style="width:${hpPct}%;background:${hpPct < 35 ? 'var(--bad)' : '#fff'}"></i></div><span class="mono">${Math.round(s.hp)}/${st.hullMax}</span></div></div>`;
   }
@@ -595,7 +597,7 @@ function orderModal(oid) {
     const fits = w <= st.cap, hpOk = s.hp >= st.hullMax * .3, fOk = S.money >= fuel;
     const chance = deliveryChance(o, s, []), col = chanceCls(chance);
     const good = fits && hpOk && fOk;
-    h += `<div class="card ${good ? '' : 'dim'}"><div class="row sp"><div class="big">${shipName(s)}</div><button class="btn sm ${good ? 'or' : 'off'}" data-act="dispatch" data-o="${o.id}" data-s="${s.id}">Vyslat</button></div>
+    h += `<div class="card ${good ? '' : 'dim'}"><div class="row sp"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><button class="btn sm ${good ? 'or' : 'off'}" data-act="dispatch" data-o="${o.id}" data-s="${s.id}">Vyslat</button></div>
       <div class="row sp" style="margin-top:6px;font-size:10px;flex-wrap:wrap"><span class="${fits ? 'mut' : 'bad'}">NOSNOST ${short(st.cap)} kg</span><span class="mut">OKRUH <b style="color:var(--fg)">${mmss(t)}</b></span><span class="${fOk ? 'mut' : 'bad'}">PALIVO ${money(fuel)}</span>
       <span class="${col}" data-chance="${s.id}">DORUČENÍ ${Math.round(chance * 100)} %</span></div>${!hpOk ? '<div class="bad" style="font-size:10px;margin-top:4px">Trup pod 30 % – nejdřív oprav.</div>' : ''}</div>`;
   }
@@ -615,13 +617,13 @@ SCREENS.mine = v => {
     if (s.auto) {
       updateAuto(s, now);
       const a = s.auto, it = ITEMS[a.ore], capU = autoCapUnits(st, a.ore), rate = autoRate(st, a.ore), trip = a.tripEnd > 0;
-      h += `<div class="card sel"><div class="row">${icon(a.ore)}<div class="grow"><div class="row sp"><div class="big">${shipName(s)}</div><span class="tag">AUTO</span></div>
+      h += `<div class="card sel"><div class="row">${icon(a.ore)}<div class="grow"><div class="row sp"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><span class="tag">AUTO</span></div>
         <div class="sub">${trip ? 'VOZÍ NÁKLAD NA ZÁKLADNU' : 'TĚŽÍ'} · ${it.n.toUpperCase()} · ${rate.toFixed(1)} ks/min</div></div></div>
         <div class="bar" style="margin:8px 0"><i style="width:${trip ? 100 : Math.min(100, a.carry / capU * 100)}%${trip ? ';background:var(--highlight)' : ''}"></i></div>
         <div class="row sp"><span class="mut" style="font-size:10px">${trip ? 'zpět za ' : 'v nákladu '}${trip ? `<span class="mono" data-cd="${a.tripEnd}"></span>` : `${Math.floor(a.carry)} / ${capU} ks`} · celkem vytěženo ${a.total || 0} ks</span>
         <button class="btn sm ghost" data-act="autoStop" data-id="${s.id}">Zastavit</button></div></div>`;
     } else {
-      h += `<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">NOSNOST ${short(st.cap)} kg · RYCHLOST ×${st.spd.toFixed(2)} · LASER ×${st.mine.toFixed(1)}</div></div></div>
+      h += `<div class="card"><div class="row sp"><div><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">NOSNOST ${short(st.cap)} kg · RYCHLOST ×${st.spd.toFixed(2)} · LASER ×${st.mine.toFixed(1)}</div></div></div>
         <div class="btns" style="margin-top:8px"><button class="btn or" data-act="mineGo" data-id="${s.id}">Vyletět ▸</button><button class="btn" data-act="autoOpen" data-id="${s.id}">Auto těžba</button></div></div>`;
     }
   }
@@ -635,7 +637,7 @@ SCREENS.ships = v => {
   for(const role of ['cargo','defense','mining']){
     const list=S.ships.filter(s=>s.role===role&&!isCapital(s));h+=`<div class="sec">${labels[role]} · ${list.length}</div>`;
     for(const s of list){const st=stats(s),slots=shipConfig(s).slots;
-      h+=`<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${isCapital(s)?'MATEŘSKÁ · VŠECHNY ROLE':shipConfig(s).roleName}</span></div>
+      h+=`<div class="card"><div class="row sp"><div><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${isCapital(s)?'MATEŘSKÁ · VŠECHNY ROLE':shipConfig(s).roleName}</span></div>
         ${isCapital(s)?'<div class="sub" style="margin-top:5px">Jedna loď pro přepravu na zakázky, obranný doprovod i těžbu. Každý úkol ji dočasně přepne do příslušné role.</div>':''}
         <div class="sub" style="margin-top:6px">${isCapital(s)?`PŘEPRAVA ${short(stats(s,'cargo').cap)} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${short(stats(s,'mining').cap)} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}`:role==='cargo'?`NÁKLAD ${short(st.cap)} kg · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:role==='defense'?`ÚTOK ${st.atk.toFixed(0)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:`NÁKLAD ${short(st.cap)} kg · LASER ×${st.mine.toFixed(1)}`}</div>
         ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
@@ -647,7 +649,7 @@ SCREENS.ships = v => {
   h+=`<div class="sec">Mateřské lodě · ${mothers.length}</div>`;
   if(!mothers.length) h+=`<div class="empty">Zatím nemáš mateřskou loď.</div>`;
   for(const s of mothers){const st=stats(s),slots=shipConfig(s).slots;
-    h+=`<div class="card capital-card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">${s.m?(s.m.escortOf?'OBRANNÝ DOPROVOD':'NA ZAKÁZCE'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax}</div></div><span class="tag">MATEŘSKÁ LOĎ</span></div>
+    h+=`<div class="card capital-card"><div class="row sp"><div><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${s.m?(s.m.escortOf?'OBRANNÝ DOPROVOD':'NA ZAKÁZCE'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax}</div></div><span class="tag">MATEŘSKÁ LOĎ</span></div>
       <div class="sub" style="margin-top:7px">Jedna loď pro zakázky, obranný doprovod i ruční a automatickou těžbu.</div>
       <div class="sub" style="margin-top:6px">PŘEPRAVA ${short(stats(s,'cargo').cap)} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${short(stats(s,'mining').cap)} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}</div>
       ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
@@ -676,7 +678,7 @@ SCREENS.fleet = v => {
     }else if(s.auto){const a=s.auto;tag=a.tripEnd?'VOZÍ NÁKLAD':'AUTOMATICKÁ TĚŽBA';detail=`${ITEMS[a.ore].n} · ${Math.floor(a.carry)} ks v nákladovém prostoru · celkem vytěženo ${a.total||0} ks`;if(a.tripEnd)progress=`<div class="bar w"><i style="width:${Math.max(0,Math.min(100,(1-(a.tripEnd-now)/autoTripMs(stats(s,'mining')))*100))}%"></i></div><div class="mut fleet-timer">Návrat za <span class="mono" data-cd="${a.tripEnd}"></span></div>`;
     }
     const cls=s.m?'route':s.auto?'mining':'idle',color=s.appearance?.color||'#ff5a00';
-    h+=`<div class="card fleet-ship"><div class="row sp"><div class="grow"><div class="big">${shipName(s)}</div><div class="sub">${detail}</div></div><span class="tag ${cls}" style="--ship-color:${color}">${tag}</span></div>${progress}</div>`;
+    h+=`<div class="card fleet-ship"><div class="row sp"><div class="grow"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${detail}</div></div><span class="tag ${cls}" style="--ship-color:${color}">${tag}</span></div>${progress}</div>`;
   }
   v.innerHTML=h;
 };
@@ -732,7 +734,7 @@ SCREENS.shop = v => {
     h+=`<div class="tabs">${[['cargo','Nákladní'],['defense','Obranné'],['mining','Těžební'],['mothership','Mateřské lodě']].map(([r,n])=>`<button class="${ui.shipRole===r?'on':''}" data-act="tab" data-k="shipRole" data-v="${r}">${n}</button>`).join('')}</div>`;
     for (const b of SHIPS.filter(x=>x.capital?ui.shipRole==='mothership'&&x.role==='cargo':x.role===ui.shipRole)) {
       const own = b.capital ? S.ships.filter(s=>s.mk===b.mk).length : S.ships.filter(s => s.mk === b.mk&&s.role===b.role).length, can = S.money >= b.price && S.tokens >= b.tok&&!(b.capital&&own);
-      h += `<div class="card ${can || b.price === 0 ? '' : 'dim'}"><div class="row"><div class="ic" style="width:46px;height:46px;font-size:15px;color:var(--or);border-color:var(--or)">Mk${b.mk}</div>
+      h += `<div class="card ${can || b.price === 0 ? '' : 'dim'}"><div class="row"><div class="ic art ship big46"><span style="position:absolute;top:1px;left:3px;font-size:9px;font-weight:800">Mk${b.mk}</span>${SPACECO_ART.shipArt(b.mk, SPACECO_THEME.accent, b.capital ? 'cargo' : b.role)}</div>
         <div class="grow"><div class="row sp"><div class="big">${b.n.toUpperCase()}</div>${own ? `<span class="tag w">MÁŠ ${own}×</span>` : ''}</div>
         <div class="sub" style="line-height:1.6">RYCHLOST ×${b.spd.toFixed(2)} · NOSNOST ${short(b.cap)} kg<br>TRUP ${b.hull} · ODOLNOST ${b.arm} · ÚTOK ${b.atk} · PALIVO ×${b.fuel.toFixed(2)}</div></div></div>
       <div class="row sp" style="margin-top:8px"><b class="big">${b.price ? money(b.price) : 'ZDARMA'}${b.tok ? ` <span class="or">+ ${b.tok}◈</span>` : ''}</b>
@@ -742,7 +744,7 @@ SCREENS.shop = v => {
     if (ui.fleet == null || !S.ships.find(s => s.id === ui.fleet)) ui.fleet = S.ships[0].id;
     const s = S.ships.find(x => x.id === ui.fleet), st = stats(s);
     h += `<div class="btns" style="margin-bottom:10px">${S.ships.map(x => `<button class="btn sm ${x.id === ui.fleet ? '' : 'ghost'}" data-act="fleet" data-id="${x.id}">${shipName(x)}</button>`).join('')}</div>
-      <div class="card sel"><div class="big">${shipName(s)}</div><div class="sub" style="line-height:1.6">RYCHLOST ×${st.spd.toFixed(2)} · NOSNOST ${short(st.cap)} kg · PALIVO ×${st.fuel.toFixed(2)}<br>TRUP ${st.hullMax} · ODOLNOST ${st.arm} · ÚTOK ${st.atk.toFixed(0)}</div>
+      <div class="card sel"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub" style="line-height:1.6">RYCHLOST ×${st.spd.toFixed(2)} · NOSNOST ${short(st.cap)} kg · PALIVO ×${st.fuel.toFixed(2)}<br>TRUP ${st.hullMax} · ODOLNOST ${st.arm} · ÚTOK ${st.atk.toFixed(0)}</div>
       ${s.m ? '<div class="or" style="font-size:10px;margin-top:6px">Loď je na cestě – upgrade po návratu.</div>' : ''}</div>`;
     for (const k of Object.keys(UPG)) {
       const u = UPG[k], lvl = s.up[k], max = lvl >= UPG_MAX;
@@ -887,8 +889,8 @@ let creativeQty = 1;
 function showCreative() {
   const types = {}; for (const id of Object.keys(ITEMS)) (types[ITEMS[id].t || 'ostatní'] = types[ITEMS[id].t || 'ostatní'] || []).push(id);
   const sec = Object.entries(types).map(([t, ids]) => `<div class="sec">${t}</div><div class="grid">${ids.map(id => { const it = ITEMS[id];
-    return `<button class="cell" data-act="creativeGive" data-id="${id}" style="text-align:left"><div class="row"><div class="ic sm" style="color:${it.c};border-color:${it.c}">${it.k}</div><div class="nm grow">${it.n}</div></div><div class="mut" style="font-size:10px">máš <b data-have="${id}">${short(inv(id))}</b></div></button>`; }).join('')}</div>`).join('');
-  const shipBtn = b => `<button class="cell" data-act="creativeShip" data-mk="${b.mk}" data-role="${b.capital ? 'cargo' : b.role}" style="text-align:left"><div class="row"><div class="ic sm" style="color:var(--or);border-color:var(--or)">${b.mk}</div><div class="nm grow">${b.n}</div></div></button>`;
+    return `<button class="cell" data-act="creativeGive" data-id="${id}" style="text-align:left"><div class="row">${icon(id, 1)}<div class="nm grow">${it.n}</div></div><div class="mut" style="font-size:10px">máš <b data-have="${id}">${short(inv(id))}</b></div></button>`; }).join('')}</div>`).join('');
+  const shipBtn = b => `<button class="cell" data-act="creativeShip" data-mk="${b.mk}" data-role="${b.capital ? 'cargo' : b.role}" style="text-align:left"><div class="row"><div class="ic art ship sm">${SPACECO_ART.shipArt(b.mk, SPACECO_THEME.accent, b.capital ? 'cargo' : b.role)}</div><div class="nm grow">${b.n}</div></div></button>`;
   const shipSec = [['cargo', 'Nákladní lodě'], ['defense', 'Obranné lodě'], ['mining', 'Těžební lodě'], ['capital', 'Mateřské lodě']].map(([r, t]) =>
     `<div class="sec">${t}</div><div class="grid">${SHIPS.filter(b => r === 'capital' ? b.capital && b.role === 'cargo' : !b.capital && b.role === r).map(shipBtn).join('')}</div>`).join('');
   openModal(`<div class="row sp"><div><h1>Kreativní menu</h1><div class="sub">KLIKNI NA PŘEDMĚT PRO PŘIDÁNÍ</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
