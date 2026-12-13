@@ -337,3 +337,19 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 .slotitem:active,.slotitem:hover{border-color:var(--or)}
 .slotcnt{position:absolute;right:3px;bottom:1px;font-size:10px;font-weight:800;color:var(--fg);text-shadow:0 0 3px #000,0 0 3px #000}
 .slotline .module-current{display:block;margin:3px 0 0!important;text-align:left;font-size:11px}
+
+.wgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wgrid .sec{grid-column:1/-1;margin:8px 0 0}
+.wgrid .card{margin:0;padding:8px;min-width:0}
+.wtile .big{font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+.wtile .sub{font-size:9px}
+.wtile .need{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px;font-size:9px}
+.wtile .need span{padding:1px 4px}
+.wtile .btns{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.wtile .pbtns{grid-template-columns:1fr 1fr 1fr}
+.wtile .btn.sm{padding:6px 2px;font-size:10px;min-width:0}
+.wtile .ic.sm{width:30px;height:30px;flex:none}
+.catchips{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.chip{flex:none;padding:6px 10px;border:1px solid var(--line2,#444);background:none;color:var(--fg);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.chip.on{background:var(--or);border-color:var(--or);color:var(--on-or,#000)}
+.wtile .pbtns .btn{line-height:1.25}.wtile .pbtns small{font-size:9px;opacity:.85}

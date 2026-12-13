@@ -697,20 +697,28 @@ SCREENS.fleet = v => {
   v.innerHTML=h;
 };
 
+function catChips(ids) {
+  const types = [...new Set(ids.map(id => ITEMS[id].t))];
+  return `<div class="catchips"><button class="chip ${!ui.wcat ? 'on' : ''}" data-act="wcat" data-v="">Vše</button>${types.map(t => `<button class="chip ${ui.wcat === t ? 'on' : ''}" data-act="wcat" data-v="${t}">${t}</button>`).join('')}</div>`;
+}
 SCREENS.work = v => {
   const busy = S.printers.filter(p => p.job).length;
   let h = `<div class="hd"><div><h1>Dílna</h1><div class="sub">CRAFT · 3D TISK</div></div><span class="tag">${busy}/${S.printers.length} TISK</span></div>
     <div class="tabs"><button class="${ui.work === 'craft' ? 'on' : ''}" data-act="tab" data-k="work" data-v="craft">Craft</button><button class="${ui.work === 'modules' ? 'on' : ''}" data-act="tab" data-k="work" data-v="modules">Moduly lodí</button><button class="${ui.work === 'print' ? 'on' : ''}" data-act="tab" data-k="work" data-v="print">3D tiskárny</button></div>`;
   if (ui.work === 'craft') {
-    let lastT = '';
-    for (const id of Object.keys(RECIPES).filter(id=>!MODULES[id])) {
+    const ids = Object.keys(RECIPES).filter(id => !MODULES[id]);
+    h += catChips(ids);
+    let lastT = ''; h += '<div class="wgrid">';
+    for (const id of ids) {
       const r = RECIPES[id], it = ITEMS[id], can = hasAll(r.in), max = Math.min(...Object.keys(r.in).map(k => Math.floor(inv(k) / r.in[k])));
+      if (ui.wcat && ui.wcat !== it.t) continue;
       if (it.t !== lastT) { lastT = it.t; h += `<div class="sec">${it.t}</div>`; }
-      h += `<div class="card ${can ? '' : 'dim'}"><div class="row">${icon(id)}<div class="grow"><div class="row sp"><div class="big">${it.n.toUpperCase()}</div><span class="mut" style="font-size:10px">máš ${inv(id)}</span></div>
-        <div class="sub">VÝSTUP ${r.out}× · ${it.t} · ${money(it.v)}/ks</div></div></div>
-        <div class="row sp" style="margin-top:8px">${needHtml(r.in)}<div class="btns" style="flex:none"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
-        <button class="btn sm ${max >= 2 ? '' : 'off'}" data-act="craft" data-id="${id}" data-n="${Math.max(1, max)}">MAX ${max > 0 ? max : ''}</button></div></div></div>`;
+      h += `<div class="card wtile ${can ? '' : 'dim'}"><div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
+        <div class="sub">×${r.out} · ${money(it.v)} · máš ${short(inv(id))}</div></div></div>
+        ${needHtml(r.in)}<div class="btns" style="margin-top:6px"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
+        <button class="btn sm ${max >= 2 ? '' : 'off'}" data-act="craft" data-id="${id}" data-n="${Math.max(1, max)}">MAX ${max > 0 ? max : ''}</button></div></div>`;
     }
+    h += '</div>';
   } else if(ui.work==='modules') {
     h+=`<div class="sub" style="margin-bottom:10px">Vyrob moduly a nasaď je na lodi v záložce LODĚ. Každý typ má 10 úrovní.</div>`;
     for(const id of Object.keys(MODULES)){const r=RECIPES[id],it=ITEMS[id],can=hasAll(r.in);const kind=MODULES[id].slot;
@@ -729,14 +737,17 @@ SCREENS.work = v => {
     h += `<div class="card dim"><div class="row sp"><div><h2>Rychlost tisku</h2><div class="sub">ÚROVEŇ ${S.pspd}/5 · −10 % času / úroveň</div></div>
       <button class="btn sm ${S.pspd < 5 && S.money >= pspdCost() ? 'or' : 'off'}" data-act="pspd">${S.pspd < 5 ? 'Upgrade ' + money(pspdCost()) : 'MAX'}</button></div></div>`;
     h += `<div class="sec">Tisk věcí · cena 1.6× hodnota</div>`;
-    let lastP = '';
-    for (const id of Object.keys(ITEMS)) {
-      const it = ITEMS[id]; if (it.noPrint) continue;
+    const pids = Object.keys(ITEMS).filter(id => !ITEMS[id].noPrint);
+    h += catChips(pids);
+    let lastP = ''; h += '<div class="wgrid">';
+    for (const id of pids) {
+      const it = ITEMS[id]; if (ui.wcat && ui.wcat !== it.t) continue;
       if (it.t !== lastP) { lastP = it.t; h += `<div class="sec">${it.t}</div>`; }
-      h += `<div class="card"><div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
-        <div class="sub">VZÁCNOST ${it.r} · ${mmss(printTime(id, 1))}/ks · ${money(printCost(id, 1))}/ks</div></div></div>
-        <div class="btns" style="margin-top:8px">${[1, 5, 10].map(n => `<button class="btn sm ${S.money >= printCost(id, n) ? '' : 'off'}" data-act="print" data-id="${id}" data-n="${n}">${n}× · ${money(printCost(id, n))} · ${mmss(printTime(id, n))}</button>`).join('')}</div></div>`;
+      h += `<div class="card wtile"><div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
+        <div class="sub">VZ. ${it.r} · ${mmss(printTime(id, 1))}/ks</div></div></div>
+        <div class="btns pbtns" style="margin-top:6px">${[1, 5, 10].map(n => `<button class="btn sm ${S.money >= printCost(id, n) ? '' : 'off'}" data-act="print" data-id="${id}" data-n="${n}">${n}×<br><small>${money(printCost(id, n))}</small></button>`).join('')}</div></div>`;
     }
+    h += '</div>';
   }
   v.innerHTML = h;
 };
@@ -833,6 +844,7 @@ const ACT = {
   filterPlanet: d => { ui.filter = d.id === '' ? null : +d.id; ui.screen = 'orders'; render(); $('#view').scrollTop = 0; },
   orderGo: d => orderModal(+d.id),
   dispatch: d => dispatch(+d.o, +d.s, $$('#modal [data-escort]:checked').map(x=>+x.value)),
+  wcat: d => { ui.wcat = d.v || null; render(); },
   craftOrderItem: d => craftOrderItem(+d.o, d.id, +d.n),
   repair: d => { const s = S.ships.find(x => x.id === +d.id), st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
     if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },
