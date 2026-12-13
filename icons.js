@@ -108,14 +108,7 @@
     try {
       const [u192, u512] = await Promise.all([tinted(192, hex), tinted(512, hex)]);
       if (my !== busy) return; SPACECO_ART.lastIcon = u192;
-      document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(l => { l.href = u192; });
       document.querySelectorAll('.bootlogo,.gameicon').forEach(i => { i.src = u512; });
-      const base = new URL('./', location.href).href;
-      const man = { name: 'SPACE.CO', short_name: 'SPACE.CO', description: 'Vesmírné objednávky, těžba, craft a obchod mezi planetami',
-        start_url: base + 'index.html', scope: base, display: 'standalone', orientation: 'portrait', background_color: '#000000', theme_color: '#000000',
-        icons: [{ src: u192, sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: u512, sizes: '512x512', type: 'image/png', purpose: 'any' }] };
-      const url = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' }));
-      const lm = document.querySelector('link[rel="manifest"]'); if (lm) lm.href = url;
     } catch (e) { /* např. file:// – zůstane původní ikona */ }
   }
   window.SPACECO_ART.recolorIcons = recolorIcons;
