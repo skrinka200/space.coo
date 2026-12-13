@@ -301,7 +301,7 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 .shipbig .ic{width:26px;height:26px;padding:2px}
 
 /* glitch texty */
-#glitch{position:fixed;inset:0;z-index:130;pointer-events:none;overflow:hidden;font-family:var(--mono,monospace)}
+#glitch{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;font-family:var(--mono,monospace)}
 .gl{position:absolute;font-size:9px;letter-spacing:.06em;white-space:nowrap;color:var(--or);opacity:0;text-shadow:1px 0 rgba(255,40,80,.7),-1px 0 rgba(40,220,255,.7);animation:glln var(--d,1.6s) steps(1,end) forwards}
 .gl.big{font-size:12px}
 .gl.dim{color:var(--dim)}

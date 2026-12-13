@@ -485,7 +485,7 @@ SCREENS.settings = v => {
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
-      <div class="changelog-entry"><span class="changelog-label">STYL</span><div><b>Glitchující terminálové texty</b><p>Po celé hře občas problikne systémový text a logo se krátce rozsype. Na mobilu s vypnutými animacemi se nezobrazuje.</p></div></div>
+      <div class="changelog-entry"><span class="changelog-label">STYL</span><div><b>Glitch při načítání</b><p>Na načítací obrazovce problikávají systémové texty a logo se krátce rozsype. Jinde ve hře se glitch nezobrazuje.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">IKONA</span><div><b>Ikona hry mění barvu</b><p>Ikona hry na úvodní obrazovce a v nastavení má barvu podle nastavení rozhraní. Ikona na ploše telefonu zůstává čistá, původní.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">OBRÁZKY</span><div><b>Obrázky předmětů a lodí</b><p>Suroviny, výrobky, stroje, moduly i lodě mají vlastní obrázek. Loď se vzhledem mění podle Mk. Obrázky jsou i v kreativním menu.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">ROZHRANÍ</span><div><b>Zkrácená čísla</b><p>Peníze, suroviny a hmotnosti se zobrazují zkráceně: 1 000 jako 1K, 1 000 000 jako 1M.</p></div></div>
@@ -1020,10 +1020,11 @@ function boot() {
 }
 
 
-// glitchující terminálové texty po celé hře
+// glitchující terminálové texty jen na načítací obrazovce
 function startGlitch() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const box = document.createElement('div'); box.id = 'glitch'; box.setAttribute('aria-hidden', 'true'); document.body.appendChild(box);
+  const host = document.getElementById('boot'); if (!host) return;
+  const box = document.createElement('div'); box.id = 'glitch'; box.setAttribute('aria-hidden', 'true'); host.appendChild(box);
   const R = n => Math.floor(Math.random() * n), pickOne = a => a[R(a.length)];
   const hex = n => Array.from({length: n}, () => R(16).toString(16)).join('').toUpperCase();
   const pool = [
@@ -1037,9 +1038,9 @@ function startGlitch() {
   const scramble = (el, text) => { let i = 0; const iv = setInterval(() => { i++; el.textContent = text.slice(0, Math.floor(i * text.length / 8)) + Array.from({length: Math.max(0, text.length - Math.floor(i * text.length / 8))}, () => chars[R(chars.length)]).join('').slice(0, 6);
     if (i >= 8) { clearInterval(iv); el.textContent = text; } }, 45); };
   function spawn() {
-    const mining = typeof Mining !== 'undefined' && Mining.running;
-    if (!document.hidden && !mining) {
-      const n = 1 + (R(4) === 0 ? 1 + R(2) : 0);
+    if (!document.getElementById('boot')) return;
+    {
+      const n = 1 + R(2);
       for (let k = 0; k < n; k++) {
         const el = document.createElement('div'), t = pickOne(pool)();
         el.className = 'gl' + (R(6) === 0 ? ' big' : '') + (R(3) === 0 ? ' dim' : '');
@@ -1047,11 +1048,11 @@ function startGlitch() {
         box.appendChild(el); scramble(el, t); setTimeout(() => el.remove(), 2700);
       }
       if (R(5) === 0) { const sl = document.createElement('div'); sl.className = 'scanline-glitch'; sl.style.top = R(100) + '%'; box.appendChild(sl); setTimeout(() => sl.remove(), 600); }
-      if (R(4) === 0) { const b = document.querySelector('#mainMenu:not([hidden]) .menu-brand') || document.querySelector('#top .brand'); if (b) { b.classList.remove('glitching'); void b.offsetWidth; b.classList.add('glitching'); setTimeout(() => b.classList.remove('glitching'), 400); } }
+      if (R(2) === 0) { const b = document.querySelector('#boot .bootname') || document.querySelector('#boot .bootlogo'); if (b) { b.classList.remove('glitching'); void b.offsetWidth; b.classList.add('glitching'); setTimeout(() => b.classList.remove('glitching'), 400); } }
     }
-    setTimeout(spawn, 700 + R(2300));
+    setTimeout(spawn, 150 + R(350));
   }
-  setTimeout(spawn, 1500);
+  setTimeout(spawn, 250);
 }
 
 document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); });
