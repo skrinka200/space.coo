@@ -186,7 +186,7 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 /* načítání */
 #boot{position:fixed;inset:0;z-index:200;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
 #boot.out{opacity:0;pointer-events:none}
-#bootlog{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));font-size:8px;line-height:1.35;color:#888;white-space:pre;overflow:hidden;right:10px;bottom:60%}
+#bootlog{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));font-size:8px;line-height:1.35;color:#888;white-space:pre;overflow:hidden;right:10px;bottom:50%}
 .bootmid{display:flex;flex-direction:column;align-items:center;gap:14px}
 .bootlogo{width:132px;height:132px}
 .bootname{font-family:var(--disp);font-size:34px;letter-spacing:-.05em}

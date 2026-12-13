@@ -1005,11 +1005,17 @@ function tick() {
 }
 
 function boot() {
-  const lines = ['SPACE.CO TERMINAL v1.0', 'ESTABLISHING UPLINK ........ OK', 'LOADING FLEET REGISTRY ..... OK', 'SYNCING 22 PLANETARY NODES . OK',
-    'CALIBRATING 3D PRINTERS .... OK', 'ENEMY SIGNATURES DETECTED .. WARN', 'READY.'];
-  const el = $('#bootlog'), f = $('#bootfill'); let i = 0;
-  const iv = setInterval(() => { el.textContent += lines[i++] + '\n'; f.style.width = (i / lines.length * 100) + '%';
-    if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => { $('#boot').remove(); resetMainMenuIdle(); }, 600); }, 350); } }, 260);
+  const np = (typeof PLANETS !== 'undefined' ? PLANETS.length : 22), ni = (typeof ITEMS !== 'undefined' ? Object.keys(ITEMS).length : 90);
+  const lines = ['SPACE.CO TERMINAL v1.0', 'BIOS CHECK ................. OK', 'MOUNTING CARGO BAY ......... OK', 'ESTABLISHING UPLINK ........ OK',
+    'HANDSHAKE WITH RELAY-7 ..... OK', 'DECRYPTING STAR CHARTS ..... OK', 'LOADING FLEET REGISTRY ..... OK', 'SYNCING ' + np + ' PLANETARY NODES . OK',
+    'INDEXING ' + ni + ' MATERIALS ..... OK', 'WARMING UP FUSION CORE ..... OK', 'CHARGING SHIELD CAPACITORS . OK', 'CALIBRATING MINING LASERS .. OK',
+    'CALIBRATING 3D PRINTERS .... OK', 'FUELING TRANSPORT SHIPS .... OK', 'CHECKING HULL INTEGRITY ..... OK', 'SCANNING ASTEROID BELTS ..... OK',
+    'PRICING MARKET ORDERS ...... OK', 'CONTACTING ALIEN CLIENTS ... OK', 'TRANSLATING ALIEN DIALECTS . OK', 'LOADING CONTRACT BOARD ...... OK',
+    'ARMING DEFENSE TURRETS ..... OK', 'ENEMY SIGNATURES DETECTED .. WARN', 'PIRATE ACTIVITY IN SECTOR 4 . WARN', 'ROUTING ESCORT PROTOCOLS .... OK',
+    'RESTORING SAVE SLOTS ....... OK', 'APPLYING INTERFACE THEME ... OK', 'STARTING CLOCK ............. OK', 'ALL SYSTEMS NOMINAL', 'READY.'];
+  const el = $('#bootlog'), f = $('#bootfill'); let i = 0; const shown = [];
+  const iv = setInterval(() => { shown.push(lines[i++]); if (shown.length > 30) shown.shift(); el.textContent = shown.join('\n') + '\n'; f.style.width = (i / lines.length * 100) + '%';
+    if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => { $('#boot').remove(); resetMainMenuIdle(); }, 600); }, 350); } }, 130);
 }
 
 document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); });
