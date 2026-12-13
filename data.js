@@ -105,6 +105,63 @@ const RECIPES = {
   cryo_gel:  {out:1, in:{cryonite:2, coolant:1, polymer:1}}
 };
 
+const PLANETS_WANTS_LATER = {}, QTY_LATER = {};
+// ---- Nové materiály a elektronika (cena a vzácnost se dopočítají z receptu) ----
+(function () {
+  const add = (id, n, k, c, w, t, out, inn, rr) => {
+    let sum = 0, mr = 1;
+    for (const [i, q] of Object.entries(inn)) { sum += ITEMS[i].v * q; mr = Math.max(mr, ITEMS[i].r); }
+    ITEMS[id] = {n, k, c, w, t, v: Math.max(10, Math.round(sum / out * 1.35 / 5) * 5), r: rr || Math.min(8, mr + (t === 'elektronika' ? 1 : 0))};
+    RECIPES[id] = {out, in: inn};
+  };
+  // materiály
+  add('plastic',        'Plast',            'PS', '#ff7ad9', .6,  'materiál', 3, {polymer:2, coal:1}, 3);
+  add('rubber',         'Guma',             'GU', '#6f7a86', .9,  'materiál', 2, {polymer:2, coal:1, ice:1}, 3);
+  add('aluminum_sheet', 'Hliníkový plech',  'HP', '#cfe3f2', 1.2, 'materiál', 2, {aluminum:2}, 2);
+  add('copper_wire',    'Měděný drát',      'MD', '#ff8a4d', .3,  'materiál', 4, {copper:2}, 2);
+  add('magnet',         'Magnet',           'MG', '#ff4d4d', 1.4, 'materiál', 2, {iron:2, nickel:1, cobalt:1}, 4);
+  add('led',            'LED dioda',        'LE', '#fff27a', .1,  'materiál', 4, {silicon:1, copper:1, glass:1}, 3);
+  add('lens',           'Optická čočka',    'OC', '#b5f0ff', .3,  'materiál', 2, {glass:2, graphite:1}, 3);
+  add('memory',         'Paměťový modul',   'PM', '#7dffb0', .2,  'materiál', 1, {chip:2, gold:1}, 4);
+  add('display',        'Displej',          'DP', '#6bd0ff', .8,  'materiál', 1, {glass:2, led:4, plastic:1}, 4);
+  add('antenna',        'Anténa',           'AN', '#e0e6ff', .3,  'materiál', 2, {copper_wire:2, aluminum_sheet:1}, 3);
+  add('speaker_unit',   'Reproduktorový měnič','RM', '#ffb04d', .5, 'materiál', 2, {magnet:1, copper_wire:2, plastic:1}, 4);
+  // elektronika
+  add('mouse',      'Myš',              'MY', '#ff9bd6', .2,  'elektronika', 1, {plastic:2, chip:1, led:2, cable:1});
+  add('keyboard',   'Klávesnice',       'KL', '#9fb0ff', .9,  'elektronika', 1, {plastic:4, chip:1, led:4, cable:2});
+  add('mousepad',   'Podložka pod myš', 'PP', '#8a94a6', .3,  'elektronika', 1, {rubber:3, polymer:1});
+  add('gamepad',    'Gamepad',          'GP', '#8dff7a', .4,  'elektronika', 1, {plastic:3, chip:2, rubber:1, battery:1, led:2});
+  add('headphones', 'Sluchátka',        'SL', '#ffd27a', .4,  'elektronika', 1, {speaker_unit:2, plastic:3, rubber:1, cable:1});
+  add('monitor',    'Monitor',          'MO', '#6bd0ff', 3.5, 'elektronika', 1, {display:1, plastic:3, aluminum_sheet:2, cable:2, chip:1});
+  add('phone',      'Mobil',            'MB', '#7dffd0', .2,  'elektronika', 1, {display:1, li_battery:1, chip:3, memory:1, lens:1, aluminum_sheet:1});
+  add('tablet',     'Tablet',           'TB', '#a98bff', .5,  'elektronika', 1, {display:2, li_battery:1, chip:3, memory:2, aluminum_sheet:2, lens:1});
+  add('laptop',     'Notebook',         'NB', '#c8d0e0', 2.0, 'elektronika', 1, {display:1, keyboard:1, li_battery:2, cpu:1, memory:2, aluminum_sheet:3, plastic:2});
+  add('pc',         'Počítač',          'PC', '#ff6b6b', 8.0, 'elektronika', 1, {cpu:1, memory:3, circuit_board:2, capacitor:2, aluminum_sheet:3, plastic:2, cable:3});
+  add('webcam',     'Webkamera',        'WK', '#9ad0ff', .2,  'elektronika', 1, {lens:1, chip:1, plastic:2, cable:1});
+  add('microphone', 'Mikrofon',         'MK', '#ffc66b', .3,  'elektronika', 1, {speaker_unit:1, plastic:2, aluminum_sheet:1, cable:1});
+  add('smartwatch', 'Chytré hodinky',   'HO', '#ff7ab8', .1,  'elektronika', 1, {display:1, li_battery:1, chip:2, rubber:1, aluminum_sheet:1});
+  add('router',     'Router',           'RT', '#7affc4', .5,  'elektronika', 1, {chip:2, antenna:3, plastic:2, circuit_board:1});
+  add('speaker',    'Reproduktor',      'RP', '#ffa34d', 1.5, 'elektronika', 1, {speaker_unit:2, plastic:3, battery:1, cable:1});
+  add('tv',         'Televize',         'TV', '#5aa8ff', 9.0, 'elektronika', 1, {display:3, plastic:4, aluminum_sheet:3, circuit_board:2, speaker_unit:2});
+  add('console',    'Herní konzole',    'KO', '#ff5a5a', 4.0, 'elektronika', 1, {cpu:1, memory:3, circuit_board:2, plastic:4, capacitor:2, coolant:1});
+  add('vr',         'VR headset',       'VR', '#c06bff', 1.2, 'elektronika', 1, {display:2, lens:2, cpu:1, li_battery:1, rubber:2, plastic:3});
+  add('drone',      'Dron',             'DR', '#8dff7a', 2.2, 'elektronika', 1, {servo:4, li_battery:1, chip:2, plastic:3, lens:1, alloy:1});
+  add('camera',     'Fotoaparát',       'FA', '#d0d0ff', .8,  'elektronika', 1, {lens:3, chip:2, li_battery:1, plastic:2, aluminum_sheet:1});
+  add('powerbank',  'Powerbanka',       'PB', '#a4ff6b', .5,  'elektronika', 1, {li_battery:2, plastic:2, chip:1, cable:1});
+  add('flash_drive','Flash disk',       'FD', '#ffe27a', .05, 'elektronika', 2, {memory:1, plastic:1, aluminum_sheet:1});
+  add('ssd',        'SSD disk',         'SD', '#6bffb0', .2,  'elektronika', 1, {memory:3, chip:1, circuit_board:1, aluminum_sheet:1});
+  add('charger',    'Nabíječka',        'NA', '#ffd400', .3,  'elektronika', 2, {cable:2, plastic:1, chip:1, copper_wire:2});
+  // co si nově objednávají planety
+  const want = {0:['plastic'],1:['plastic','rubber','mouse','keyboard','mousepad','headphones','phone'],2:['copper_wire','magnet','led','tablet'],
+    3:['phone','tablet','headphones','keyboard','mouse','gamepad','powerbank','flash_drive'],4:['lens','camera'],5:['aluminum_sheet','drone','magnet','plastic'],
+    6:['memory','led','display','vr'],7:['led','lens','camera','smartwatch'],8:['rubber','antenna'],9:['headphones','speaker','microphone','tv','webcam'],
+    10:['magnet','speaker_unit'],11:['monitor','laptop','pc','router','ssd','webcam','charger'],12:['smartwatch','camera','vr'],
+    14:['tv','speaker','console','monitor','tablet','laptop','powerbank'],16:['pc','laptop','console','drone','ssd']};
+  for (const [pid, ids] of Object.entries(want)) PLANETS_WANTS_LATER[pid] = ids;
+  for (const id of Object.keys(RECIPES)) if (ITEMS[id] && ITEMS[id].t === 'materiál') QTY_LATER[id] = [4, 20];
+  for (const id of Object.keys(ITEMS)) if (ITEMS[id].t === 'elektronika') QTY_LATER[id] = ITEMS[id].r >= 7 ? [1, 2] : [1, 4];
+})();
+
 // Vybavení lodí: deset úrovní štítů, nákladních prostorů a zbraní.
 const MODULES = {};
 const MODULE_RECIPES = {
@@ -277,3 +334,6 @@ const ROCKS = [
   {id:'iridium',  wt:3,  hard:4.2, k:0.08, sz:[18,34]},
   {id:'osmium',   wt:1.5,hard:6.2, k:0.055,sz:[16,29]}
 ];
+
+for (const [pid, ids] of Object.entries(PLANETS_WANTS_LATER)) for (const id of ids) if (!PLANETS[pid].wants.includes(id)) PLANETS[pid].wants.push(id);
+Object.assign(QTY, QTY_LATER);
