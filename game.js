@@ -493,6 +493,7 @@ SCREENS.settings = v => {
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">FLOTILA</span><div><b>Mapa a flotila v jedné záložce</b><p>Záložka Flotila má mapu, detail planety, poslední události a u každé lodi její činnost, stav trupu a tlačítko opravy.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">PŘEDMĚTY</span><div><b>Elektronika a nové materiály</b><p>Nové materiály: plast, guma, hliníkový plech, měděný drát, magnet, LED, čočka, paměť, displej, anténa a měnič. Nová elektronika: mobil, tablet, notebook, počítač, monitor, klávesnice, myš, podložka, gamepad, sluchátka, webkamera, mikrofon, hodinky, router, reproduktor, televize, konzole, VR headset, dron, fotoaparát, powerbanka, flash disk, SSD a nabíječka. Vyrábí se v dílně a objednávají si je planety.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">LODĚ</span><div><b>Sloty na moduly</b><p>Moduly se vybírají jako sloty v Minecraftu: klikni na čtvercový slot a v nabídce vyber obrázek modulu (štít, zbraň nebo nákladní prostor podle role lodi). Nasazený modul poznáš podle ✔, odebereš ho tlačítkem dole.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">ZVUK</span><div><b>Hudba a zvuky načítání</b><p>Ambientní hudba na pozadí (v nastavení ji vypneš a upravíš hlasitost). Načítání má zvuky terminálu a glitche. Zvuk se spustí až po prvním doteku, jinak ho prohlížeč zablokuje.</p></div></div>
@@ -521,7 +522,7 @@ SCREENS.settings = v => {
 
 SCREENS.map = v => {
   const p = ui.sel != null ? PLANETS[ui.sel] : null;
-  let h = `<div class="hd"><div><h1>Sluneční<br>soustava</h1><div class="sub">${PLANETS.length} OBYDLENÝCH PLANET · ZÁKLADNA SPACE.CO</div></div><span class="tag">LIVE</span></div>`;
+  let h = `<div class="hd"><div><h1>Flotila</h1><div class="sub">MAPA · UDÁLOSTI · OPRAVY · ČINNOST LODÍ</div></div><span class="tag">${S.ships.length} LODÍ</span></div>`;
   if (S.tip) h += `<div class="card"><div class="row sp"><h2>Jak začít</h2><button class="btn sm ghost" data-act="tipOff">OK</button></div>
     <div class="log" style="margin-top:6px"><div>1 · <b>TĚŽBA</b> – vyleť, joystickem lítej a laserem těž rudy.</div>
     <div>2 · <b>ZAKÁZKY</b> – přijmi objednávku od NPC a vyšli loď s nákladem.</div>
@@ -536,21 +537,27 @@ SCREENS.map = v => {
       <div class="mut" style="font-size:10px;margin-top:6px">POPTÁVKA: ${p.wants.map(w => ITEMS[w].n).join(', ')}</div>
       <div class="btns" style="margin-top:8px"><button class="btn or sm" data-act="filterPlanet" data-id="${p.id}">Zakázky pro tuto planetu</button></div></div>`;
   } else h += `<div class="sub" style="margin:8px 0 0;text-align:center">DOTKNI SE PLANETY PRO DETAIL</div>`;
-  h += `<div class="sec">Flotila</div>`;
+  const now = Date.now(); for (const s of S.ships) if (s.auto) updateAuto(s, now);
+  const escorts = S.ships.filter(s => s.m?.escortOf).length, missions = S.ships.filter(s => s.m && !s.m.escortOf).length;
+  const miners = S.ships.filter(s => s.auto).length, idle = S.ships.filter(s => !s.m && !s.auto).length;
+  h += `<div class="fleet-legend"><span><i class="fleet-dot route"></i>Na cestě</span><span><i class="fleet-dot mining"></i>Těží</span><span><i class="fleet-dot idle"></i>V hangáru</span></div>
+    <div class="fleet-counts"><div class="card"><b>${missions}</b><span>na zakázce</span></div><div class="card"><b>${escorts}</b><span>v doprovodu</span></div><div class="card"><b>${miners}</b><span>automaticky těží</span></div><div class="card"><b>${idle}</b><span>v hangáru</span></div></div>
+    <div class="sec">Poslední události</div><div class="log">${S.log.slice(0, 6).map(l => `<div>${l.x}</div>`).join('') || '<div class="mut">Žádné záznamy.</div>'}</div>
+    <div class="sec">Lodě · stav a opravy · ${S.ships.length}</div>`;
   for (const s of S.ships) {
-    const st = stats(s); let status, bar = '';
-    if (s.m) { const mission=s.m.escortOf?S.ships.find(x=>x.id===s.m.escortOf)?.m:s.m;
-      if(s.m.escortOf) status=`<span class="or">DOPROVÁZÍ NÁKLADNÍ LOĎ #${s.m.escortOf}</span>`;
-      else if(mission) {const p2=PLANETS[mission.p];
-      if (!mission.outDone) { status = `<span class="or">→ ${p2.n}</span> <span class="mut">dorazí za</span> <span data-cd="${mission.tOut}" class="mono"></span>`; bar = `<div class="bar" style="margin-top:6px"><i data-pr="${mission.t0},${mission.tOut}"></i></div>`; }
-      else { status = `<span class="or">← návrat</span> <span class="mut">za</span> <span data-cd="${mission.tBack}" class="mono"></span>`; bar = `<div class="bar w" style="margin-top:6px"><i data-pr="${mission.tOut},${mission.tBack}"></i></div>`; } }
-    } else status = s.auto ? `<span class="or">AUTO TĚŽBA · ${ITEMS[s.auto.ore].n}</span>` : `<span class="ok">V HANGÁRU</span>`;
-    const hpPct = s.hp / st.hullMax * 100, dmg = st.hullMax - s.hp;
-    h += `<div class="card ${s.m ? '' : 'dim'}"><div class="row sp"><div class="grow"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div style="font-size:11px;margin-top:3px">${status}</div></div>
-      ${dmg > 0 && !s.m ? `<button class="btn sm or" data-act="repair" data-id="${s.id}">Opravit ${money(Math.ceil(dmg * 1.5))}</button>` : ''}</div>${bar}
-      <div class="row sp" style="margin-top:6px;font-size:10px"><span class="mut">TRUP</span><div class="bar grow" style="${hpPct < 35 ? '' : ''}"><i style="width:${hpPct}%;background:${hpPct < 35 ? 'var(--bad)' : '#fff'}"></i></div><span class="mono">${Math.round(s.hp)}/${st.hullMax}</span></div></div>`;
+    let tag='V HANGÁRU',detail='Připravená k vyslání',progress='';
+    if(s.m?.escortOf){const leader=S.ships.find(x=>x.id===s.m.escortOf),m=leader?.m;
+      tag='OBRANNÝ DOPROVOD';detail=leader?`Chrání loď ${shipName(leader)}${m?` · ${PLANETS[m.p].n} · ${m.outDone?'návrat':'let tam'}`:''}`:'Doprovází konvoj';
+      if(m)progress=`<div class="bar"><i data-pr="${m.outDone?m.tOut:m.t0},${m.outDone?m.tBack:m.tOut}"></i></div><div class="mut fleet-timer">${m.outDone?'Zpět za':'Dorazí za'} <span class="mono" data-cd="${m.outDone?m.tBack:m.tOut}"></span></div>`;
+    }else if(s.m){const m=s.m,p=PLANETS[m.p];tag='NA ZAKÁZCE';detail=`${m.outDone?'Vrací se':'Letí do cíle'} · ${p.n} · náklad ${itemsText(m.items)}`;
+      progress=`<div class="bar ${m.outDone?'w':''}"><i data-pr="${m.outDone?m.tOut:m.t0},${m.outDone?m.tBack:m.tOut}"></i></div><div class="mut fleet-timer">${m.outDone?'Zpět za':'Dorazí za'} <span class="mono" data-cd="${m.outDone?m.tBack:m.tOut}"></span></div>`;
+    }else if(s.auto){const a=s.auto;tag=a.tripEnd?'VOZÍ NÁKLAD':'AUTOMATICKÁ TĚŽBA';detail=`${ITEMS[a.ore].n} · ${Math.floor(a.carry)} ks v nákladovém prostoru · celkem vytěženo ${a.total||0} ks`;if(a.tripEnd)progress=`<div class="bar w"><i style="width:${Math.max(0,Math.min(100,(1-(a.tripEnd-now)/autoTripMs(stats(s,'mining')))*100))}%"></i></div><div class="mut fleet-timer">Návrat za <span class="mono" data-cd="${a.tripEnd}"></span></div>`;
+    }
+    const cls=s.m?'route':s.auto?'mining':'idle',color=s.appearance?.color||'#ff5a00';
+    const stt=stats(s),hpPct=s.hp/stt.hullMax*100,dmg=stt.hullMax-s.hp;
+    h+=`<div class="card fleet-ship"><div class="row sp"><div class="grow"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${detail}</div></div><span class="tag ${cls}" style="--ship-color:${color}">${tag}</span></div>${progress}
+      <div class="row sp" style="margin-top:6px;font-size:10px;gap:8px"><span class="mut">TRUP</span><div class="bar grow"><i style="width:${hpPct}%;background:${hpPct < 35 ? 'var(--bad)' : 'var(--fg)'}"></i></div><span class="mono">${Math.round(s.hp)}/${stt.hullMax}</span>${dmg > 0 && !s.m ? `<button class="btn sm or" data-act="repair" data-id="${s.id}">Opravit ${money(Math.ceil(dmg * 1.5))}</button>` : ''}</div></div>`;
   }
-  h += `<div class="sec">Záznamy</div><div class="log">${S.log.slice(0, 8).map(l => `<div>${l.x}</div>`).join('') || '<div class="mut">Žádné záznamy.</div>'}</div>`;
   v.innerHTML = h;
 };
 
@@ -673,29 +680,7 @@ SCREENS.ships = v => {
   v.innerHTML=h;
 };
 
-SCREENS.fleet = v => {
-  const now=Date.now(); for(const s of S.ships) if(s.auto) updateAuto(s,now);
-  const escorts=S.ships.filter(s=>s.m?.escortOf).length, missions=S.ships.filter(s=>s.m&&!s.m.escortOf).length;
-  const miners=S.ships.filter(s=>s.auto).length, idle=S.ships.filter(s=>!s.m&&!s.auto).length;
-  let h=`<div class="hd"><div><h1>Přehled flotily</h1><div class="sub">POLOHA A STAV VŠECH LODÍ</div></div><span class="tag">${S.ships.length} LODÍ</span></div>
-    <div id="mapwrap"><canvas id="mapc"></canvas><i class="cross" style="left:6px;top:6px"></i><i class="cross" style="right:6px;top:6px"></i><i class="cross" style="left:6px;bottom:6px"></i><i class="cross" style="right:6px;bottom:6px"></i></div>
-    <div class="fleet-legend"><span><i class="fleet-dot route"></i>Na cestě</span><span><i class="fleet-dot mining"></i>Těží</span><span><i class="fleet-dot idle"></i>V hangáru</span></div>
-    <div class="fleet-counts"><div class="card"><b>${missions}</b><span>na zakázce</span></div><div class="card"><b>${escorts}</b><span>v doprovodu</span></div><div class="card"><b>${miners}</b><span>automaticky těží</span></div><div class="card"><b>${idle}</b><span>v hangáru</span></div></div>
-    <div class="sec">Stav jednotlivých lodí</div>`;
-  for(const s of S.ships){
-    let tag='V HANGÁRU',detail='Připravená k vyslání',progress='';
-    if(s.m?.escortOf){const leader=S.ships.find(x=>x.id===s.m.escortOf),m=leader?.m;
-      tag='OBRANNÝ DOPROVOD';detail=leader?`Chrání loď ${shipName(leader)}${m?` · ${PLANETS[m.p].n} · ${m.outDone?'návrat':'let tam'}`:''}`:'Doprovází konvoj';
-      if(m)progress=`<div class="bar"><i data-pr="${m.outDone?m.tOut:m.t0},${m.outDone?m.tBack:m.tOut}"></i></div><div class="mut fleet-timer">${m.outDone?'Zpět za':'Dorazí za'} <span class="mono" data-cd="${m.outDone?m.tBack:m.tOut}"></span></div>`;
-    }else if(s.m){const m=s.m,p=PLANETS[m.p];tag='NA ZAKÁZCE';detail=`${m.outDone?'Vrací se':'Letí do cíle'} · ${p.n} · náklad ${itemsText(m.items)}`;
-      progress=`<div class="bar ${m.outDone?'w':''}"><i data-pr="${m.outDone?m.tOut:m.t0},${m.outDone?m.tBack:m.tOut}"></i></div><div class="mut fleet-timer">${m.outDone?'Zpět za':'Dorazí za'} <span class="mono" data-cd="${m.outDone?m.tBack:m.tOut}"></span></div>`;
-    }else if(s.auto){const a=s.auto;tag=a.tripEnd?'VOZÍ NÁKLAD':'AUTOMATICKÁ TĚŽBA';detail=`${ITEMS[a.ore].n} · ${Math.floor(a.carry)} ks v nákladovém prostoru · celkem vytěženo ${a.total||0} ks`;if(a.tripEnd)progress=`<div class="bar w"><i style="width:${Math.max(0,Math.min(100,(1-(a.tripEnd-now)/autoTripMs(stats(s,'mining')))*100))}%"></i></div><div class="mut fleet-timer">Návrat za <span class="mono" data-cd="${a.tripEnd}"></span></div>`;
-    }
-    const cls=s.m?'route':s.auto?'mining':'idle',color=s.appearance?.color||'#ff5a00';
-    h+=`<div class="card fleet-ship"><div class="row sp"><div class="grow"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${detail}</div></div><span class="tag ${cls}" style="--ship-color:${color}">${tag}</span></div>${progress}</div>`;
-  }
-  v.innerHTML=h;
-};
+SCREENS.fleet = SCREENS.map;
 
 function catChips(ids) {
   const types = [...new Set(ids.map(id => ITEMS[id].t))];
