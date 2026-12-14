@@ -63,7 +63,9 @@ const ITEMS = {
   shield:   {n:'Štítový generátor', k:'SG', c:'#5aa8ff', v:1200, w:10, r:7, t:'stroj'},
   robot:    {n:'Robot',     k:'RB', c:'#d0d0ff', v:1350, w:14,  r:7, t:'stroj'},
   warp:     {n:'Warp cívka', k:'WC', c:'#c06bff', v:2400, w:18,  r:9, t:'stroj'},
-  qcore:    {n:'Kvantové jádro',k:'QC', c:'#ff5a00', v:0, w:0.5, r:0, t:'vzácné', noPrint:true}
+  qcore:    {n:'Kvantové jádro',k:'QC', c:'#ff5a00', v:0, w:0.5, r:0, t:'vzácné', noPrint:true},
+  ammo_cannon:{n:'Náboj do kanónu',k:'NK',c:'#ff765c',v:18,w:.18,r:2,t:'munice'},
+  ammo_drill:{n:'Vrtáková náplň',k:'VN',c:'#ffb347',v:24,w:.24,r:3,t:'munice'}
 };
 
 const RECIPES = {
@@ -102,7 +104,9 @@ const RECIPES = {
   servo:     {out:1, in:{iron_plate:2, cable:2, nickel:1, cobalt:1}},
   isotope_cell:{out:1, in:{uranium:1, graphite:3, steel:1}},
   iridium_wire:{out:2, in:{iridium:1, copper:2}},
-  cryo_gel:  {out:1, in:{cryonite:2, coolant:1, polymer:1}}
+  cryo_gel:  {out:1, in:{cryonite:2, coolant:1, polymer:1}},
+  ammo_cannon:{out:10,in:{iron_plate:2,copper:2,coal:1}},
+  ammo_drill:{out:10,in:{iron_plate:1,battery:1,steel:1}}
 };
 
 const PLANETS_WANTS_LATER = {}, QTY_LATER = {};

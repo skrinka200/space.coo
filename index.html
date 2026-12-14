@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=27">
+<link rel="stylesheet" href="./style.css?v=28">
 <script>
 /* barva rozhraní (výchozí oranžová) – načte se hned, aby neblikala */
 window.SPACECO_THEME=(function(){
@@ -86,6 +86,7 @@ window.SPACECO_THEME=(function(){
 
 <nav id="nav">
   <button data-act="nav" data-s="map"><i>◎</i>FLOTILA</button>
+  <button data-act="nav" data-s="battle"><i>⚔</i>BITVY</button>
   <button data-act="nav" data-s="orders"><i>▤</i>ZAKÁZKY<em id="bOrd"></em></button>
   <button data-act="nav" data-s="mine"><i>✦</i>TĚŽBA</button>
   <button data-act="nav" data-s="work"><i>⚙</i>DÍLNA<em id="bWork"></em></button>
@@ -111,11 +112,11 @@ window.SPACECO_THEME=(function(){
   <button id="lasbtn">TĚŽIT</button>
 </div>
 
-<script src="./data.js?v=8"></script>
+<script src="./data.js?v=9"></script>
 <script src="./icons.js?v=4"></script>
 <script src="./mining.js?v=13"></script>
 <script src="./music.js?v=2"></script>
-<script src="./game.js?v=53"></script>
+<script src="./game.js?v=54"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
