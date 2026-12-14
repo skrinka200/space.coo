@@ -58,7 +58,8 @@ body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 .battle-ship-select input{width:18px;height:18px;accent-color:var(--or);flex:none}
 .battle-ship-select .shipbig{display:flex;align-items:center;gap:7px;min-width:0}
 .battle-role{max-width:145px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);padding:7px 5px;font:inherit;font-size:10px}
-.battle-qty{width:94px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);padding:9px 7px;font:inherit;text-align:center}
+.ammo-presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.ammo-preset{min-width:52px;padding:8px 10px;font-weight:700}
 .battle-capacity{border-top:1px solid var(--line);margin-top:12px;padding-top:9px;font-size:10px;color:var(--dim)}
 .battle-capacity b{color:var(--fg)}
 .battle-launch{width:100%;margin-top:14px;padding:13px;font-weight:800;letter-spacing:.06em}

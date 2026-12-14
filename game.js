@@ -250,8 +250,7 @@ function battleAvailable(s){return !s.m&&!s.auto&&s.hp>1;}
 function selectedBattleFleet(){return S.ships.filter(s=>ui.battleShips.includes(s.id)&&battleAvailable(s)).map(s=>({s,role:battleRole(s),st:stats(s,battleRole(s))}));}
 function startBattle(){
   const enemy=BATTLE_TARGETS.find(e=>e.id===ui.battleTarget);if(!enemy)return;
-  const fleet=selectedBattleFleet(),cannonInput=$('#battleAmmoCannon'),drillInput=$('#battleAmmoDrill');
-  const ammoCannon=Math.max(0,Math.floor(Number(cannonInput?.value)||0)),ammoDrill=Math.max(0,Math.floor(Number(drillInput?.value)||0));
+  const fleet=selectedBattleFleet(),ammoCannon=ui.battleAmmoCannon,ammoDrill=ui.battleAmmoDrill;
   if(!fleet.length)return toast('Vyber nejdřív alespoň jednu dostupnou loď.','bad');
   if(ammoCannon>inv('ammo_cannon')||ammoDrill>inv('ammo_drill'))return toast('Nemáš tolik munice ve skladu.','bad');
   const carriers=fleet.filter(x=>x.role==='cargo'),fighters=fleet.filter(x=>x.role==='defense'||x.role==='mining');
@@ -611,6 +610,9 @@ SCREENS.map = v => {
 
 SCREENS.battle = v => {
   const enemy=BATTLE_TARGETS.find(x=>x.id===ui.battleTarget)||BATTLE_TARGETS[0];
+  const ammoButtons=(kind,current)=>{const id=kind==='cannon'?'ammo_cannon':'ammo_drill',stock=inv(id),presets=[0,5,10,25,50,100];
+    return `<div class="ammo-presets">${presets.map(n=>`<button class="btn sm ammo-preset ${current===n?'or':'ghost'}" data-act="battleAmmoSet" data-kind="${kind}" data-qty="${n}" ${n>stock?'disabled':''}>${n}</button>`).join('')}<button class="btn sm ammo-preset ${current===stock&&stock>0?'or':'ghost'}" data-act="battleAmmoSet" data-kind="${kind}" data-qty="all" ${stock?'':'disabled'}>Vše · ${short(stock)}</button></div>`;
+  };
   let h=`<div class="hd"><div><h1>Bitvy</h1><div class="sub">VYBER CÍL · SESTAV FLOTILU · NALOŽ MUNICI</div></div><span class="tag r">NEBEZPEČNÁ ZÓNA</span></div>
     <div class="sec">Vyber protivníka</div><div class="battle-targets">${BATTLE_TARGETS.map(x=>`<button class="card battle-target ${x.id===enemy.id?'selected':''}" data-act="battleTarget" data-id="${x.id}"><div class="row sp"><b>${x.n}</b><span class="tag">${Math.round(x.capture*100)} % kořisti</span></div><div class="sub">${x.d}</div><div class="battle-enemy-stats">TRUP ${short(x.hp)} · ÚTOK ${x.atk} · PANCÍŘ ${x.arm}</div></button>`).join('')}</div>
     <div class="card battle-loot"><div class="row sp"><div><div class="big">Možná kořist</div><div class="sub">Každá nepřátelská loď má vlastní šanci na ukořistění. Získané lodě budou těžce poškozené.</div></div><span class="tag">${Math.round(enemy.capture*100)} %</span></div><div class="battle-enemy-ships">${enemy.ships.map(x=>`<span>${x.qty}× ${shipConfig({mk:x.mk,role:x.role}).n}</span>`).join('')}</div><div class="sub">Odměna za vítězství: ${money(enemy.reward)}</div></div>
@@ -622,8 +624,8 @@ SCREENS.battle = v => {
       <div class="sub" style="margin-top:5px">${!available?(s.m?'Na cestě nebo v doprovodu':s.auto?'Zrovna automaticky těží':'Trup je příliš poškozený'):role==='cargo'?`PŘEVOZ · kapacita ${short(st.cap)} kg · trup ${Math.round(s.hp)}/${st.hullMax}`:role==='defense'?`KANÓNY · útok ${short(st.atk)} · pancíř ${short(st.arm)} · trup ${Math.round(s.hp)}/${st.hullMax}`:`VRTÁKY · síla ${short(st.mine)} · pancíř ${short(st.arm)} · trup ${Math.round(s.hp)}/${st.hullMax}`}</div></div>`;
   }
   const chosen=selectedBattleFleet(),carryCap=chosen.filter(x=>x.role==='cargo').reduce((n,x)=>n+x.st.cap,0);
-  h+=`<div class="sec">Munice a převoz</div><div class="card ammo-card"><div class="row sp"><div class="grow"><div class="big">${icon('ammo_cannon')} Kanónová munice</div><div class="sub">Náboje pro obranné lodě · ve skladu ${short(inv('ammo_cannon'))}</div></div><input id="battleAmmoCannon" class="battle-qty" type="number" min="0" max="${inv('ammo_cannon')}" value="${ui.battleAmmoCannon}" inputmode="numeric"></div>
-      <div class="row sp" style="margin-top:10px"><div class="grow"><div class="big">${icon('ammo_drill')} Vrtáková náplň</div><div class="sub">Náplně pro těžební lodě · ve skladu ${short(inv('ammo_drill'))}</div></div><input id="battleAmmoDrill" class="battle-qty" type="number" min="0" max="${inv('ammo_drill')}" value="${ui.battleAmmoDrill}" inputmode="numeric"></div>
+  h+=`<div class="sec">Munice a převoz</div><div class="card ammo-card"><div class="big">${icon('ammo_cannon')} Kanónová munice</div><div class="sub">Pro obranné lodě · ve skladu ${short(inv('ammo_cannon'))} · vybráno ${short(ui.battleAmmoCannon)}</div>${ammoButtons('cannon',ui.battleAmmoCannon)}
+      <div class="big" style="margin-top:14px">${icon('ammo_drill')} Vrtáková náplň</div><div class="sub">Pro těžební lodě · ve skladu ${short(inv('ammo_drill'))} · vybráno ${short(ui.battleAmmoDrill)}</div>${ammoButtons('drill',ui.battleAmmoDrill)}
       <div class="battle-capacity">Vybraný nákladní prostor: <b>${short(carryCap)} kg</b> · zvolená munice: <b>${short(ui.battleAmmoCannon*ITEMS.ammo_cannon.w+ui.battleAmmoDrill*ITEMS.ammo_drill.w)} kg</b></div></div>
     <button class="btn or battle-launch" data-act="battleStart">⚔ Zahájit bitvu proti ${enemy.n}</button>
     <div class="sub battle-warning">Nepřítel může poškodit každou vyslanou loď. Vítězné kořistní lodě se objeví ve flotile s nízkým stavem trupu; opravíš je v záložce Lodě.</div>`;
@@ -898,6 +900,7 @@ const ACT = {
   filterPlanet: d => { ui.filter = d.id === '' ? null : +d.id; ui.screen = 'orders'; render(); $('#view').scrollTop = 0; },
   battleTarget: d => { if(BATTLE_TARGETS.some(x=>x.id===d.id)){ui.battleTarget=d.id;render();} },
   battleShip: d => {const id=+d.id;if(ui.battleShips.includes(id))ui.battleShips=ui.battleShips.filter(x=>x!==id);else if(S.ships.some(s=>s.id===id&&battleAvailable(s)))ui.battleShips.push(id);render();},
+  battleAmmoSet: d => {const id=d.kind==='cannon'?'ammo_cannon':d.kind==='drill'?'ammo_drill':null;if(!id)return;const qty=d.qty==='all'?inv(id):Math.max(0,Math.floor(+d.qty||0));if(qty>inv(id))return; if(d.kind==='cannon')ui.battleAmmoCannon=qty;else ui.battleAmmoDrill=qty;render();},
   battleStart: () => startBattle(),
   orderGo: d => orderModal(+d.id),
   dispatch: d => dispatch(+d.o, +d.s, $$('#modal [data-escort]:checked').map(x=>+x.value)),
