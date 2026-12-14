@@ -92,7 +92,7 @@ function newShip(mk, id, role='cargo') {
 }
 function newState() {
   const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, ships: [], orders: [], usedCodes:[], nid: 4,
-    printers: [{job: null}], pspd: 0, tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0}};
+    printers: [{job: null}], pspd: 0, tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, battles:[], log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}};
   s.ships.push(newShip(1,1,'cargo'),newShip(1,2,'defense'),newShip(1,3,'mining'));
   return s;
 }
@@ -140,6 +140,7 @@ function showSaveSlots() {
   $('#view').innerHTML = html;
 }
 function normalizeState() {
+  S.battles=Array.isArray(S.battles)?S.battles:[];
   S.usedCodes=Array.isArray(S.usedCodes)?S.usedCodes:[];
   const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
   S.orders.forEach(mig); S.ships.forEach(sh => {
@@ -165,7 +166,8 @@ function normalizeState() {
   });
   for (const role of ['cargo','defense','mining']) if (!S.ships.some(sh=>sh.role===role||isCapital(sh))) S.ships.push(newShip(1,S.nid++,role));
   S.ships.forEach(sh=>{ sh.shieldHp=Math.min(sh.shieldHp,stats(sh).shieldMax); if(sh.shieldHp===0 && stats(sh).shieldMax>0) sh.shieldHp=stats(sh).shieldMax; });
-  S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0}, S.stats);
+  S.battles.forEach(b=>{for(const entry of b.ships||[]){const sh=S.ships.find(x=>x.id===entry.id);if(sh)sh.battleId=b.id;}});
+  S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}, S.stats);
   S.tech = Object.assign({contracts: 0, fleetSpeed: 0, doubleOre: 0}, S.tech);
   S.ships.forEach(sh => { const a = sh.auto; if (a && (sh.role !== 'mining'&&!isCapital(sh) || !autoRock(a.ore))) sh.auto = null; else if (a) { a.t = Number.isFinite(a.t) ? a.t : Date.now(); a.carry = Number(a.carry) || 0; a.tripEnd = Number(a.tripEnd) || 0; } });
 }
@@ -197,6 +199,7 @@ function stats(s, role=s.role) {
 // prodej lodí: 50 % ceny × stav trupu (60–100 %), polovina tokenů zpět
 function shipSellValue(s) { const c = shipConfig(s), st = stats(s); return {money: Math.round(c.price * .5 * (.6 + .4 * Math.max(0, Math.min(1, s.hp / st.hullMax)))), tok: Math.floor(c.tok * .5)}; }
 function shipSellBlock(s) {
+  if (s.battleId) return 'Loď je na vojenské výpravě';
   if (s.m) return s.m.escortOf ? 'Loď doprovází konvoj – nelze prodat' : 'Loď je na cestě – nelze prodat';
   if (s.auto) return 'Loď těží sama – nejdřív ji zastav';
   if (S.ships.filter(x => x.role === s.role).length <= 1) return 'Nemůžeš prodat poslední loď této role';
@@ -241,12 +244,15 @@ function winChance(st, hp, d, shield=0, enemyFactory=enemyFor) {
   return w / n;
 }
 const BATTLE_TARGETS=[
-  {id:'scouts',n:'Pirátská průzkumná letka',d:'Slabě chráněné lodě, vhodné na první výpravu.',hp:210,atk:28,arm:3,reward:1800,capture:.82,ships:[{mk:2,role:'defense',qty:2},{mk:1,role:'cargo',qty:1}]},
-  {id:'corsairs',n:'Korsárský konvoj',d:'Ozbrojený doprovod a několik nákladních lodí.',hp:850,atk:92,arm:14,reward:9500,capture:.64,ships:[{mk:4,role:'defense',qty:2},{mk:3,role:'mining',qty:1},{mk:3,role:'cargo',qty:2}]},
-  {id:'armada',n:'Pirátská armáda',d:'Velká flotila s těžkým pancířem. Připrav hodně munice.',hp:3100,atk:260,arm:38,reward:36000,capture:.46,ships:[{mk:8,role:'defense',qty:2},{mk:6,role:'mining',qty:2},{mk:6,role:'cargo',qty:2}]}
+  {id:'scouts',n:'Pirátská průzkumná letka',d:'Slabě chráněné lodě, vhodné na první výpravu.',dist:2.1,angle:28,hp:210,atk:28,arm:3,reward:1800,capture:.82,ships:[{mk:2,role:'defense',qty:2},{mk:1,role:'cargo',qty:1}]},
+  {id:'corsairs',n:'Korsárský konvoj',d:'Ozbrojený doprovod a několik nákladních lodí.',dist:3.9,angle:91,hp:850,atk:92,arm:14,reward:9500,capture:.64,ships:[{mk:4,role:'defense',qty:2},{mk:3,role:'mining',qty:1},{mk:3,role:'cargo',qty:2}]},
+  {id:'smugglers',n:'Pašerácká flotila',d:'Rychlé lodě a silnější obrana než u běžných pirátů.',dist:5.7,angle:153,hp:1500,atk:142,arm:22,reward:18500,capture:.57,ships:[{mk:6,role:'defense',qty:2},{mk:5,role:'mining',qty:2},{mk:4,role:'cargo',qty:1}]},
+  {id:'armada',n:'Pirátská armáda',d:'Velká flotila s těžkým pancířem. Připrav hodně munice.',dist:7.5,angle:214,hp:3100,atk:260,arm:38,reward:36000,capture:.46,ships:[{mk:8,role:'defense',qty:2},{mk:6,role:'mining',qty:2},{mk:6,role:'cargo',qty:2}]},
+  {id:'crimson',n:'Rudá eskadra',d:'Elitní stíhači, rychlá palba a mnoho kořisti.',dist:9.4,angle:278,hp:4700,atk:350,arm:55,reward:64000,capture:.38,ships:[{mk:10,role:'defense',qty:3},{mk:8,role:'mining',qty:2},{mk:7,role:'cargo',qty:2}]},
+  {id:'dreadnought',n:'Vlajková loď Dreadnought',d:'Nejtěžší cíl v sektoru. Počítej s dlouhou cestou i bojem.',dist:11.5,angle:337,hp:7200,atk:520,arm:82,reward:115000,capture:.3,ships:[{mk:12,role:'defense',qty:2},{mk:11,role:'mining',qty:2},{mk:10,role:'cargo',qty:3}]}
 ];
 function battleRole(s){return isCapital(s)?(ui.battleRoles[s.id]||'defense'):s.role;}
-function battleAvailable(s){return !s.m&&!s.auto&&s.hp>1;}
+function battleAvailable(s){return !s.m&&!s.auto&&!s.battleId&&s.hp>1;}
 function selectedBattleFleet(){return S.ships.filter(s=>ui.battleShips.includes(s.id)&&battleAvailable(s)).map(s=>({s,role:battleRole(s),st:stats(s,battleRole(s))}));}
 function startBattle(){
   const enemy=BATTLE_TARGETS.find(e=>e.id===ui.battleTarget);if(!enemy)return;
@@ -258,33 +264,55 @@ function startBattle(){
   if(load>capacity)return toast(`Nákladní lodě uvezou jen ${short(capacity)} kg munice.`,'bad');
   if(!fighters.some(x=>x.role==='defense'&&ammoCannon>0||x.role==='mining'&&ammoDrill>0))return toast('Vybrané bojové lodě potřebují odpovídající munici.','bad');
   invAdd('ammo_cannon',-ammoCannon);invAdd('ammo_drill',-ammoDrill);
-  const team=fleet.map(x=>({...x,hp:x.s.hp,shield:x.s.shieldHp||0}));let eHp=enemy.hp,rounds=0,c=ammoCannon,d=ammoDrill;
-  while(eHp>0&&rounds<200&&team.some(x=>x.role==='defense'&&c>0||x.role==='mining'&&d>0)){
+  const speed=fleet.reduce((n,x)=>n+x.st.spd,0)/fleet.length,travel=clamp(enemy.dist*6000/Math.max(.5,speed),25000,110000),combat=clamp(enemy.hp/32*1000,18000,70000),now=Date.now();
+  const id='battle-'+now.toString(36)+'-'+Math.random().toString(36).slice(2,6);
+  const battle={id,target:enemy.id,phase:'outbound',t0:now,arrival:now+travel,combatEnd:now+travel+combat,returnEnd:now+travel*2+combat,travel,
+    ships:fleet.map(x=>({id:x.s.id,role:x.role})),ammoCannon,ammoDrill};
+  S.battles.push(battle);for(const x of fleet)x.s.battleId=id;
+  ui.battleAmmoCannon=0;ui.battleAmmoDrill=0;ui.battleShips=[];
+  log(`Vojenská výprava vyrazila proti <b>${enemy.n}</b> se ${fleet.length} loděmi.`);
+  save();sfx('dispatch');render();toast(`Flotila letí k cíli · cesta ${mmss(travel)}`,'ok');
+}
+
+function resolveBattle(battle,now=Date.now()){
+  const enemy=BATTLE_TARGETS.find(x=>x.id===battle.target);if(!enemy)return;
+  const fleet=(battle.ships||[]).map(entry=>{const s=S.ships.find(x=>x.id===entry.id);return s?{s,role:entry.role,st:stats(s,entry.role),hp:s.hp,shield:s.shieldHp||0}:null;}).filter(Boolean);
+  let eHp=enemy.hp,rounds=0,c=battle.ammoCannon,d=battle.ammoDrill;
+  while(eHp>0&&rounds<200&&fleet.some(x=>x.role==='defense'&&c>0||x.role==='mining'&&d>0)){
     rounds++;
-    for(const x of team){if(eHp<=0)break;
+    for(const x of fleet){if(eHp<=0)break;
       if(x.role==='defense'&&c>0){c--;eHp-=Math.max(2,x.st.atk*1.35*rnd(.86,1.14)-enemy.arm*.28);}
       else if(x.role==='mining'&&d>0){d--;eHp-=Math.max(2,(x.st.mine*2.7+x.st.atk*.48)*rnd(.84,1.16)-enemy.arm*.2);}
     }
-    if(eHp>0){const share=enemy.atk*rnd(.84,1.16)/Math.max(1,team.length);
-      for(const x of team){let hit=Math.max(1,share-x.st.arm*.32),blocked=Math.min(x.shield,hit);x.shield-=blocked;hit-=blocked;x.hp=Math.max(1,x.hp-hit);}}
+    if(eHp>0){const share=enemy.atk*rnd(.84,1.16)/Math.max(1,fleet.length);
+      for(const x of fleet){let hit=Math.max(1,share-x.st.arm*.32),blocked=Math.min(x.shield,hit);x.shield-=blocked;hit-=blocked;x.hp=Math.max(1,x.hp-hit);}}
   }
-  const won=eHp<=0;for(const x of team){x.s.hp=Math.max(1,Math.floor(x.hp));x.s.shieldHp=Math.max(0,Math.floor(x.shield));}
-  const usedC=ammoCannon-c,usedD=ammoDrill-d;invAdd('ammo_cannon',c);invAdd('ammo_drill',d);
-  ui.battleAmmoCannon=0;ui.battleAmmoDrill=0;
-  S.stats.battles=(S.stats.battles||0)+1;let captured=[],escaped=[];
+  const won=eHp<=0,captured=[],escaped=[];
+  for(const x of fleet){x.s.hp=Math.max(1,Math.floor(x.hp));x.s.shieldHp=Math.max(0,Math.floor(x.shield));}
   if(won){S.stats.kills++;S.money+=enemy.reward;
     for(const group of enemy.ships)for(let i=0;i<group.qty;i++){
-      if(Math.random()<enemy.capture){const s=newShip(group.mk,S.nid++,group.role),st=stats(s);s.hp=Math.max(1,Math.floor(st.hullMax*rnd(.12,.38)));s.shieldHp=0;S.ships.push(s);captured.push(shipName(s));}
-      else escaped.push(`${shipConfig({mk:group.mk,role:group.role}).n}`);
+      if(Math.random()<enemy.capture){const s=newShip(group.mk,S.nid++,group.role),st=stats(s);s.hp=Math.max(1,Math.floor(st.hullMax*rnd(.12,.38)));s.shieldHp=0;s.battleId=battle.id;S.ships.push(s);battle.ships.push({id:s.id,role:group.role});captured.push(shipName(s));}
+      else escaped.push(shipConfig({mk:group.mk,role:group.role}).n);
     }
-    sfx('combatWin');log(`Bitva vyhrána: <b>${enemy.n}</b>, ${rounds} kol, +${money(enemy.reward)}, ukořistěno ${captured.length} lodí.`);
-  }else{sfx('combatFail');log(`Bitva prohrána: <b>${enemy.n}</b>, ${rounds} kol; flotila se stáhla s poškozenými trupy.`);}
-  save();render();
-  openModal(`<div class="row sp"><div><h1>${won?'Vítězství':'Flotila ustoupila'}</h1><div class="sub">${enemy.n.toUpperCase()} · ${rounds} KOL</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
-    <div class="card ${won?'sel':'dim'}"><div class="big">${won?'Nepřátelská flotila poražena':'Nepřátelská flotila zůstala na bojišti'}</div><div class="sub" style="margin-top:5px">Munice: ${usedC}× ${ITEMS.ammo_cannon.n}, ${usedD}× ${ITEMS.ammo_drill.n} · zbytek vrácen do skladu.</div>${won?`<div class="sub" style="margin-top:5px">Odměna ${money(enemy.reward)} · šance na ukořistění každé lodi ${Math.round(enemy.capture*100)} %</div>`:''}</div>
-    ${captured.length?`<div class="sec">Ukořistěné lodě · poškozené, oprav je</div><div class="card">${captured.map(n=>`<div>${n}</div>`).join('')}</div>`:''}
-    ${escaped.length?`<div class="sec">Lodě, které unikly</div><div class="card">${escaped.map(n=>`<div>${n}</div>`).join('')}</div>`:''}
-    <div class="sub" style="margin-top:8px">Vlastní lodě jsou poškozené podle průběhu boje. Opravíš je v záložce Lodě.</div>`);
+    sfx('combatWin');log(`Vítězství nad <b>${enemy.n}</b>: +${money(enemy.reward)}, ukořistěno ${captured.length} lodí.`);
+  }else{sfx('combatFail');log(`Výprava proti <b>${enemy.n}</b> prohrála; flotila ustupuje s poškozenými trupy.`);}
+  battle.phase='returning';battle.returnStarted=now;battle.returnEnd=now+battle.travel;
+  battle.result={won,rounds,usedCannon:battle.ammoCannon-c,usedDrill:battle.ammoDrill-d,remainingCannon:c,remainingDrill:d,captured,escaped,reward:won?enemy.reward:0};
+}
+function tickBattles(now=Date.now()){
+  if(!Array.isArray(S.battles)||!S.battles.length)return false;let changed=false;
+  for(const b of [...S.battles]){
+    if(b.phase==='outbound'&&now>=b.arrival){b.phase='combat';changed=true;log(`Výprava dorazila k ${BATTLE_TARGETS.find(x=>x.id===b.target)?.n||'nepřátelskému bodu'}; probíhá bitva.`);sfx('combatStart');}
+    if(b.phase==='combat'&&now>=b.combatEnd){resolveBattle(b,now);changed=true;}
+    if(b.phase==='returning'&&now>=b.returnEnd){
+      invAdd('ammo_cannon',b.result?.remainingCannon||0);invAdd('ammo_drill',b.result?.remainingDrill||0);
+      for(const entry of b.ships||[]){const s=S.ships.find(x=>x.id===entry.id);if(s&&s.battleId===b.id)delete s.battleId;}
+      const enemy=BATTLE_TARGETS.find(x=>x.id===b.target);S.stats.battles=(S.stats.battles||0)+1;
+      log(`Výprava se vrátila z <b>${enemy?.n||'bitvy'}</b>; munice doplněna do skladu.`);toast(`Flotila se vrátila${b.result?.won?' s vítězstvím':''}.`,'ok');
+      S.battles=S.battles.filter(x=>x.id!==b.id);changed=true;
+    }
+  }
+  return changed;
 }
 
 /* trh */
@@ -378,8 +406,8 @@ function refreshChances() {
 }
 function dispatch(oid, sid, escortIds=[]) {
   const o = S.orders.find(x => x.id === oid), s = S.ships.find(x => x.id === sid);
-  if (!o || !s || s.m || (s.role!=='cargo'&&!isCapital(s))) return;
-  const escorts=escortIds.map(id=>S.ships.find(x=>x.id===id)).filter(x=>x&&x.id!==s.id&&(x.role==='defense'||isCapital(x))&&!x.m);
+  if (!o || !s || s.m || s.battleId || (s.role!=='cargo'&&!isCapital(s))) return;
+  const escorts=escortIds.map(id=>S.ships.find(x=>x.id===id)).filter(x=>x&&x.id!==s.id&&(x.role==='defense'||isCapital(x))&&!x.m&&!x.battleId);
   const p = PLANETS[o.p], st = stats(s,'cargo');
   const miss = o.items.find(x => inv(x.item) < x.qty);
   if (miss) return toast('Nemáš dost: ' + ITEMS[miss.item].n, 'bad');
@@ -586,9 +614,10 @@ SCREENS.map = v => {
   } else h += `<div class="sub" style="margin:8px 0 0;text-align:center">DOTKNI SE PLANETY PRO DETAIL</div>`;
   const now = Date.now(); for (const s of S.ships) if (s.auto) updateAuto(s, now);
   const escorts = S.ships.filter(s => s.m?.escortOf).length, missions = S.ships.filter(s => s.m && !s.m.escortOf).length;
-  const miners = S.ships.filter(s => s.auto).length, idle = S.ships.filter(s => !s.m && !s.auto).length;
-  h += `<div class="fleet-legend"><span><i class="fleet-dot route"></i>Na cestě</span><span><i class="fleet-dot mining"></i>Těží</span><span><i class="fleet-dot idle"></i>V hangáru</span></div>
-    <div class="fleet-counts"><div class="card"><b>${missions}</b><span>na zakázce</span></div><div class="card"><b>${escorts}</b><span>v doprovodu</span></div><div class="card"><b>${miners}</b><span>automaticky těží</span></div><div class="card"><b>${idle}</b><span>v hangáru</span></div></div>
+  const miners = S.ships.filter(s => s.auto).length, idle = S.ships.filter(s => !s.m && !s.auto && !s.battleId).length;
+  h += `<div class="fleet-legend"><span><i class="fleet-dot route"></i>Na cestě</span><span><i class="fleet-dot mining"></i>Těží</span><span><i class="fleet-dot idle"></i>V hangáru</span><span><i class="fleet-dot battle-dot"></i>Bitva</span></div>`;
+  if(S.battles?.length) h+=`<div class="sec">Vojenské výpravy · ${S.battles.length}</div>${S.battles.map(b=>{const target=BATTLE_TARGETS.find(x=>x.id===b.target),end=b.phase==='outbound'?b.arrival:b.phase==='combat'?b.combatEnd:b.returnEnd,start=b.phase==='outbound'?b.t0:b.phase==='combat'?b.arrival:b.returnStarted||b.combatEnd,label=b.phase==='outbound'?'Let k cíli':b.phase==='combat'?'Probíhá boj':'Návrat domů',n=(b.ships||[]).length;return `<div class="card battle-active"><div class="row sp"><div><b>${target?.n||'Nepřátelský cíl'}</b><div class="sub">${label} · ${n} lodí</div></div><span class="tag r">${b.phase==='combat'?'BOJ':'VÝPRAVA'}</span></div><div class="bar"><i data-pr="${start},${end}"></i></div><div class="mut fleet-timer">${b.phase==='combat'?'Konec boje za':'Další fáze za'} <span class="mono" data-cd="${end}"></span></div>${b.result?`<div class="sub battle-result">${b.result.won?'Vítězství':'Ústup'} · ukořistěno ${b.result.captured?.length||0} lodí · návrat za <span class="mono" data-cd="${b.returnEnd}"></span></div>`:''}</div>`}).join('')}`;
+  h += `<div class="fleet-counts"><div class="card"><b>${missions}</b><span>na zakázce</span></div><div class="card"><b>${escorts}</b><span>v doprovodu</span></div><div class="card"><b>${miners}</b><span>automaticky těží</span></div><div class="card"><b>${idle}</b><span>v hangáru</span></div></div>
     <div class="sec">Poslední události</div><div class="log">${S.log.slice(0, 6).map(l => `<div>${l.x}</div>`).join('') || '<div class="mut">Žádné záznamy.</div>'}</div>
     <div class="sec">Lodě · stav a opravy · ${S.ships.length}</div>`;
   for (const s of S.ships) {
@@ -599,11 +628,12 @@ SCREENS.map = v => {
     }else if(s.m){const m=s.m,p=PLANETS[m.p];tag='NA ZAKÁZCE';detail=`${m.outDone?'Vrací se':'Letí do cíle'} · ${p.n} · náklad ${itemsText(m.items)}`;
       progress=`<div class="bar ${m.outDone?'w':''}"><i data-pr="${m.outDone?m.tOut:m.t0},${m.outDone?m.tBack:m.tOut}"></i></div><div class="mut fleet-timer">${m.outDone?'Zpět za':'Dorazí za'} <span class="mono" data-cd="${m.outDone?m.tBack:m.tOut}"></span></div>`;
     }else if(s.auto){const a=s.auto;tag=a.tripEnd?'VOZÍ NÁKLAD':'AUTOMATICKÁ TĚŽBA';detail=`${ITEMS[a.ore].n} · ${Math.floor(a.carry)} ks v nákladovém prostoru · celkem vytěženo ${a.total||0} ks`;if(a.tripEnd)progress=`<div class="bar w"><i style="width:${Math.max(0,Math.min(100,(1-(a.tripEnd-now)/autoTripMs(stats(s,'mining')))*100))}%"></i></div><div class="mut fleet-timer">Návrat za <span class="mono" data-cd="${a.tripEnd}"></span></div>`;
+    }else if(s.battleId){const b=S.battles?.find(x=>x.id===s.battleId),target=BATTLE_TARGETS.find(x=>x.id===b?.target);tag=b?.phase==='combat'?'V BITVĚ':'VOJENSKÁ VÝPRAVA';detail=`${target?.n||'Nepřátelský cíl'} · ${b?.phase==='returning'?'vrací se':b?.phase==='combat'?'bojuje':'letí k cíli'}`;
     }
-    const cls=s.m?'route':s.auto?'mining':'idle',color=s.appearance?.color||'#ff5a00';
+    const cls=s.battleId?'battle-dot':s.m?'route':s.auto?'mining':'idle',color=s.appearance?.color||'#ff5a00';
     const stt=stats(s),hpPct=s.hp/stt.hullMax*100,dmg=stt.hullMax-s.hp;
     h+=`<div class="card fleet-ship"><div class="row sp"><div class="grow"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${detail}</div></div><span class="tag ${cls}" style="--ship-color:${color}">${tag}</span></div>${progress}
-      <div class="row sp" style="margin-top:6px;font-size:10px;gap:8px"><span class="mut">TRUP</span><div class="bar grow"><i style="width:${hpPct}%;background:${hpPct < 35 ? 'var(--bad)' : 'var(--fg)'}"></i></div><span class="mono">${Math.round(s.hp)}/${stt.hullMax}</span>${dmg > 0 && !s.m ? `<button class="btn sm or" data-act="repair" data-id="${s.id}">Opravit ${money(Math.ceil(dmg * 1.5))}</button>` : ''}</div></div>`;
+      <div class="row sp" style="margin-top:6px;font-size:10px;gap:8px"><span class="mut">TRUP</span><div class="bar grow"><i style="width:${hpPct}%;background:${hpPct < 35 ? 'var(--bad)' : 'var(--fg)'}"></i></div><span class="mono">${Math.round(s.hp)}/${stt.hullMax}</span>${dmg > 0 && !s.m && !s.battleId ? `<button class="btn sm or" data-act="repair" data-id="${s.id}">Opravit ${money(Math.ceil(dmg * 1.5))}</button>` : ''}</div></div>`;
   }
   v.innerHTML = h;
 };
@@ -614,14 +644,14 @@ SCREENS.battle = v => {
     return `<div class="ammo-presets">${presets.map(n=>`<button class="btn sm ammo-preset ${current===n?'or':'ghost'}" data-act="battleAmmoSet" data-kind="${kind}" data-qty="${n}" ${n>stock?'disabled':''}>${n}</button>`).join('')}<button class="btn sm ammo-preset ${current===stock&&stock>0?'or':'ghost'}" data-act="battleAmmoSet" data-kind="${kind}" data-qty="all" ${stock?'':'disabled'}>Vše · ${short(stock)}</button></div>`;
   };
   let h=`<div class="hd"><div><h1>Bitvy</h1><div class="sub">VYBER CÍL · SESTAV FLOTILU · NALOŽ MUNICI</div></div><span class="tag r">NEBEZPEČNÁ ZÓNA</span></div>
-    <div class="sec">Vyber protivníka</div><div class="battle-targets">${BATTLE_TARGETS.map(x=>`<button class="card battle-target ${x.id===enemy.id?'selected':''}" data-act="battleTarget" data-id="${x.id}"><div class="row sp"><b>${x.n}</b><span class="tag">${Math.round(x.capture*100)} % kořisti</span></div><div class="sub">${x.d}</div><div class="battle-enemy-stats">TRUP ${short(x.hp)} · ÚTOK ${x.atk} · PANCÍŘ ${x.arm}</div></button>`).join('')}</div>
+    ${S.battles?.length?`<div class="sec">Probíhající bitvy</div>${S.battles.map(b=>{const target=BATTLE_TARGETS.find(x=>x.id===b.target),end=b.phase==='outbound'?b.arrival:b.phase==='combat'?b.combatEnd:b.returnEnd,start=b.phase==='outbound'?b.t0:b.phase==='combat'?b.arrival:b.returnStarted||b.combatEnd;return `<div class="card battle-active"><div class="row sp"><div><b>${target?.n||'Nepřátelský cíl'}</b><div class="sub">${b.phase==='outbound'?'Flotila letí k cíli':b.phase==='combat'?'Bitva právě probíhá':'Flotila se vrací'}</div></div><span class="tag r">${b.phase==='combat'?'BOJ':'VÝPRAVA'}</span></div><div class="bar"><i data-pr="${start},${end}"></i></div><div class="mut fleet-timer">Další fáze za <span class="mono" data-cd="${end}"></span></div></div>`}).join('')}`:''}<div class="sec">Vyber protivníka</div><div class="battle-targets">${BATTLE_TARGETS.map(x=>`<button class="card battle-target ${x.id===enemy.id?'selected':''}" data-act="battleTarget" data-id="${x.id}"><div class="row sp"><b>${x.n}</b><span class="tag">${Math.round(x.capture*100)} % kořisti</span></div><div class="sub">${x.d}</div><div class="battle-enemy-stats">VZDÁLENOST ${x.dist.toFixed(1)} AU · TRUP ${short(x.hp)} · ÚTOK ${x.atk} · PANCÍŘ ${x.arm}</div></button>`).join('')}</div>
     <div class="card battle-loot"><div class="row sp"><div><div class="big">Možná kořist</div><div class="sub">Každá nepřátelská loď má vlastní šanci na ukořistění. Získané lodě budou těžce poškozené.</div></div><span class="tag">${Math.round(enemy.capture*100)} %</span></div><div class="battle-enemy-ships">${enemy.ships.map(x=>`<span>${x.qty}× ${shipConfig({mk:x.mk,role:x.role}).n}</span>`).join('')}</div><div class="sub">Odměna za vítězství: ${money(enemy.reward)}</div></div>
     <div class="sec">Vyber lodě do výpravy</div><div class="sub">Obranné lodě spotřebují kanónovou munici, těžební spotřebují vrtákovou náplň. Nákladní lodě převážejí munici; její váha se započítá do jejich celkové kapacity.</div>`;
   const fleet=S.ships;
   for(const s of fleet){const available=battleAvailable(s),role=battleRole(s),st=stats(s,role),selected=ui.battleShips.includes(s.id);
     const rolePicker=isCapital(s)?`<select class="battle-role" data-battle-role="${s.id}" ${available?'':'disabled'}><option value="defense" ${role==='defense'?'selected':''}>Obranná</option><option value="mining" ${role==='mining'?'selected':''}>Těžební</option><option value="cargo" ${role==='cargo'?'selected':''}>Nákladní · munice</option></select>`:`<span class="tag">${shipConfig(s).roleName}</span>`;
     h+=`<div class="card battle-ship ${available?'':'dim'}"><div class="row sp"><label class="battle-ship-select"><input type="checkbox" data-act="battleShip" data-id="${s.id}" ${selected?'checked':''} ${available?'':'disabled'}><span class="shipbig">${shipIc(s,1)}<b>${shipName(s)}</b></span></label>${rolePicker}</div>
-      <div class="sub" style="margin-top:5px">${!available?(s.m?'Na cestě nebo v doprovodu':s.auto?'Zrovna automaticky těží':'Trup je příliš poškozený'):role==='cargo'?`PŘEVOZ · kapacita ${short(st.cap)} kg · trup ${Math.round(s.hp)}/${st.hullMax}`:role==='defense'?`KANÓNY · útok ${short(st.atk)} · pancíř ${short(st.arm)} · trup ${Math.round(s.hp)}/${st.hullMax}`:`VRTÁKY · síla ${short(st.mine)} · pancíř ${short(st.arm)} · trup ${Math.round(s.hp)}/${st.hullMax}`}</div></div>`;
+      <div class="sub" style="margin-top:5px">${!available?(s.battleId?'Už je na vojenské výpravě':s.m?'Na cestě nebo v doprovodu':s.auto?'Zrovna automaticky těží':'Trup je příliš poškozený'):role==='cargo'?`PŘEVOZ · kapacita ${short(st.cap)} kg · trup ${Math.round(s.hp)}/${st.hullMax}`:role==='defense'?`KANÓNY · útok ${short(st.atk)} · pancíř ${short(st.arm)} · trup ${Math.round(s.hp)}/${st.hullMax}`:`VRTÁKY · síla ${short(st.mine)} · pancíř ${short(st.arm)} · trup ${Math.round(s.hp)}/${st.hullMax}`}</div></div>`;
   }
   const chosen=selectedBattleFleet(),carryCap=chosen.filter(x=>x.role==='cargo').reduce((n,x)=>n+x.st.cap,0);
   h+=`<div class="sec">Munice a převoz</div><div class="card ammo-card"><div class="big">${icon('ammo_cannon')} Kanónová munice</div><div class="sub">Pro obranné lodě · ve skladu ${short(inv('ammo_cannon'))} · vybráno ${short(ui.battleAmmoCannon)}</div>${ammoButtons('cannon',ui.battleAmmoCannon)}
@@ -906,7 +936,7 @@ const ACT = {
   dispatch: d => dispatch(+d.o, +d.s, $$('#modal [data-escort]:checked').map(x=>+x.value)),
   wcat: d => { ui.wcat = d.v || null; render(); },
   craftOrderItem: d => craftOrderItem(+d.o, d.id, +d.n),
-  repair: d => { const s = S.ships.find(x => x.id === +d.id), st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
+  repair: d => { const s = S.ships.find(x => x.id === +d.id); if(!s||s.battleId)return; const st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
     if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },
   craft: d => { const r = RECIPES[d.id], n = +d.n; if (!hasAll(r.in, n)) return; takeAll(r.in, n); invAdd(d.id, r.out * n); sfx('craft'); toast(`Vyrobeno ${r.out * n}× ${ITEMS[d.id].n}`, 'ok'); render(); },
   print: d => { const n = +d.n, c = printCost(d.id, n), pr = S.printers.find(p => !p.job);
@@ -1052,6 +1082,9 @@ function drawMap(t) {
   c.fillStyle = SPACECO_THEME.accent; c.beginPath(); c.arc(cx, cy, 8 + Math.sin(t / 500), 0, 6.283); c.fill();
   c.fillStyle = SPACECO_THEME.mode==='light'?'#f4f2ee':'#fff'; c.font = 'bold 8px ui-monospace,monospace'; c.fillText('HQ', cx - 6, cy + 20);
   const now = Date.now();
+  // Nepřátelské základny a živé vojenské výpravy
+  for(const enemy of BATTLE_TARGETS){const [ex,ey]=pos(enemy.dist,enemy.angle);c.strokeStyle='rgba(255,77,67,.4)';c.lineWidth=1;c.beginPath();c.arc(ex,ey,7,0,6.283);c.stroke();c.fillStyle='#ff594f';c.fillRect(ex-3,ey-3,6,6);c.fillStyle=SPACECO_THEME.mode==='light'?'#49302d':'#ffd4ce';c.font='bold 7px ui-monospace,monospace';c.fillText(enemy.id.toUpperCase(),ex+8,ey+3);}
+  for(const b of S.battles||[]){const enemy=BATTLE_TARGETS.find(x=>x.id===b.target);if(!enemy)continue;const [tx,ty]=pos(enemy.dist,enemy.angle);c.strokeStyle='rgba(255,90,65,.72)';c.lineWidth=1.5;c.setLineDash([4,3]);c.beginPath();c.moveTo(cx,cy);c.lineTo(tx,ty);c.stroke();c.setLineDash([]);let f=b.phase==='outbound'?(now-b.t0)/(b.arrival-b.t0):b.phase==='combat'?1:1-(now-(b.returnStarted||b.combatEnd))/(b.returnEnd-(b.returnStarted||b.combatEnd));f=clamp(f,0,1);const [sx,sy]=pos(enemy.dist*f,enemy.angle),pulse=b.phase==='combat'?7+Math.sin(t/90)*2:5;c.fillStyle=b.phase==='combat'?'#ff3d31':'#ffb04a';c.beginPath();c.arc(sx,sy,pulse,0,6.283);c.fill();c.strokeStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(sx,sy,pulse+3,0,6.283);c.stroke();}
   // lodě na zakázkách, jejich doprovod a automatické těžařské lodě
   const shipPositions=new Map();
   for (const s of S.ships) if (s.m && !s.m.escortOf) {
@@ -1085,9 +1118,9 @@ document.addEventListener('click', e => {
 /* ---------------- hlavní smyčka ---------------- */
 function tick() {
   if (!S) return;
-  const a0 = tickAuto(), a = tickShips() || (a0 && ui.screen === 'mine'), b = tickPrint(), c = tickOrders();
+  const a0 = tickAuto(), a = tickShips() || (a0 && ui.screen === 'mine'), b = tickPrint(), c = tickOrders(), battleChanged=tickBattles();
   if (ui.screen === 'mine' && !Mining.running && $('#modal').hidden && (ui.dtick = (ui.dtick || 0) + 1) % 4 === 0) render();
-  if (a || b || (c && ui.screen === 'orders' && $('#modal').hidden)) { if ($('#modal').hidden || a) render(); }
+  if (a || b || battleChanged || (c && ui.screen === 'orders' && $('#modal').hidden)) { if ($('#modal').hidden || a || battleChanged) render(); }
   else { hud(); updateTimers(); }
 }
 

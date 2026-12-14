@@ -370,3 +370,6 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 .chip{flex:none;padding:6px 10px;border:1px solid var(--line2,#444);background:none;color:var(--fg);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
 .chip.on{background:var(--or);border-color:var(--or);color:var(--on-or,#000)}
 .wtile .pbtns .btn{line-height:1.25}.wtile .pbtns small{font-size:9px;opacity:.85}
+.battle-active{border-color:rgba(255,83,65,.58);margin:7px 0}.battle-active .bar{margin-top:9px}.battle-result{margin-top:7px;color:var(--fg)}
+.fleet-dot.battle-dot{background:#ff5146;box-shadow:0 0 7px rgba(255,81,70,.7)}
+.fleet-ship .tag.battle-dot{color:#ff786d;border-color:rgba(255,81,70,.65)}
