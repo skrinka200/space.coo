@@ -39,6 +39,7 @@ const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math
 /* ---------------- stav ---------------- */
 let S, ui = {screen: 'map', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, shipRole:'cargo', inventoryFilter:'all', ready: false,
   battleTarget:'scouts',battleShips:[],battleRoles:{},battleAmmoCannon:0,battleAmmoDrill:0};
+let ship3dFrame=0,ship3dId=null,ship3dRole=null,ship3dYaw=-.65,ship3dPitch=.35,ship3dPointer=null;
 let menuIdleTimer=null,menuStarFrame=0,menuStars=[],menuStarW=0,menuStarH=0,menuStarTime=0;
 
 function hideMainMenu(){
@@ -536,7 +537,42 @@ function toast(t, cls) {
   while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
 }
 function openModal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet">${html}</div>`; m.hidden = false; }
-function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
+function closeModal() { if(ship3dFrame)cancelAnimationFrame(ship3dFrame);ship3dFrame=0;ship3dId=null;ship3dPointer=null;$('#modal').hidden = true; $('#modal').innerHTML = ''; }
+function ship3dFaces(s,role){
+  const mk=s.mk,capital=isCapital(s),L=capital?4.5+mk*.12:2.1+mk*.14,W=capital?1.3+mk*.07:1+mk*.075,H=.24+Math.min(mk,15)*.018,faces=[];
+  const ac=s.appearance?.color||SPACECO_THEME.accent,bright=(hex,f)=>{const n=parseInt(hex.slice(1),16),r=Math.min(255,Math.round(((n>>16)&255)*f)),g=Math.min(255,Math.round(((n>>8)&255)*f)),b=Math.min(255,Math.round((n&255)*f));return `rgb(${r},${g},${b})`;};
+  const add=(p,c)=>faces.push({p,c});
+  const box=(x,y,z,dx,dy,dz,c)=>{const x0=x-dx/2,x1=x+dx/2,y0=y-dy/2,y1=y+dy/2,z0=z-dz/2,z1=z+dz/2;add([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],bright(c,1.22));add([[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[x1,y0,z0]],bright(c,.53));add([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],bright(c,.76));add([[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]],bright(c,1.05));add([[x1,y1,z0],[x0,y1,z0],[x0,y1,z1],[x1,y1,z1]],bright(c,.88));add([[x0,y1,z0],[x0,y0,z0],[x0,y0,z1],[x0,y1,z1]],bright(c,.62));};
+  const top=[[L,0,0],[L*.25,-W*.4,H*.35],[-L*.64,-W*.33,H*.24],[-L*.78,0,0],[-L*.64,W*.33,H*.24],[L*.25,W*.4,H*.35]];
+  add([top[0],top[1],[L*.18,0,H],top[5]],bright(ac,1.25));add([[L*.18,0,H],top[1],top[2],top[3]],bright(ac,.92));add([[L*.18,0,H],top[3],top[4],top[5]],bright(ac,1.05));
+  add([top[0],top[5],top[4],[-L*.78,0,0],top[2],top[1]],bright(ac,.68));
+  const span=W*(role==='defense'?1.5:role==='mining'?1.24:1.04)*(1+Math.min(mk,12)*.018),wingCol=bright(ac,.76);
+  for(const side of [-1,1]){const inner=[L*.15,side*W*.34,H*.02],tip=[-L*.03,side*span,H*.02],rear=[-L*.72,side*span*.78,H*.015],base=[-L*.46,side*W*.28,H*.02];add([inner,tip,rear,base],wingCol);add([[inner[0],inner[1],-H*.06],[base[0],base[1],-H*.06],[rear[0],rear[1],-H*.05],[tip[0],tip[1],-H*.05]],bright(ac,.48));}
+  box(-L*.79,-W*.22,-.02,L*.24,W*.22,H*.66,'#424b59');box(-L*.79,W*.22,-.02,L*.24,W*.22,H*.66,'#424b59');
+  box(L*.26,0,H*.48,L*.34,W*.26,H*.32,bright(ac,1.32));
+  if(role==='cargo'){
+    const pods=Math.min(5,1+Math.floor(mk/3));for(let i=0;i<pods;i++){const x=-L*.45+i*(L*.14),y=(i%2?-.58:.58)*W;box(x,y,-.02,L*.17,W*.2,H*.48,'#c98b3e');}
+  }else if(role==='defense'){
+    const guns=Math.min(5,1+Math.floor(mk/3));for(let i=0;i<guns;i++){const x=L*.18-i*L*.22,y=(i%2?-.26:.26)*W;box(x,y,H*.68,L*.14,W*.16,H*.35,'#9aa4b4');box(x+L*.13,y,H*.74,L*.24,W*.055,H*.08,'#d7e5f4');}
+  }else{
+    const drills=Math.min(3,1+Math.floor(mk/5));for(let i=0;i<drills;i++){const y=(i-(drills-1)/2)*W*.28;box(L*.52,y,0,L*.18,W*.13,H*.25,'#d47a35');add([[L*.61,y-W*.065,-H*.12],[L*.61,y+W*.065,-H*.12],[L*.94,y,0]],'#ffb55e');add([[L*.61,y-W*.065,H*.12],[L*.94,y,0],[L*.61,y+W*.065,H*.12]],'#ffd29a');}
+  }
+  if(capital){for(const side of [-1,1]){box(-L*.38,side*W*.66,0,L*.62,W*.38,H*.42,'#424d5d');box(-L*.66,side*W*.88,-H*.12,L*.34,W*.28,H*.62,bright(ac,.78));}}
+  return faces;
+}
+function openShip3d(id,role){
+  if(ship3dFrame)cancelAnimationFrame(ship3dFrame);ship3dFrame=0;
+  const s=S.ships.find(x=>x.id===+id);if(!s)return;ship3dId=s.id;ship3dRole=role||(s.role||'cargo');ship3dYaw=-.65;ship3dPitch=.35;
+  const capital=isCapital(s),r=ship3dRole,st=stats(s,r),c=shipConfig(s,r),roles=[['cargo','Nákladní'],['defense','Obranná'],['mining','Těžební']];
+  openModal(`<div class="row sp"><div><h1>3D pohled</h1><div class="sub">${shipName(s)} · ${c.roleName.toUpperCase()} · TŘÍDA MK${s.mk}</div></div><button class="btn sm ghost" data-act="close">✕</button></div>${capital?`<div class="ship3d-roles">${roles.map(([k,n])=>`<button class="chip ${r===k?'on':''}" data-act="ship3dRole" data-role="${k}">${n}</button>`).join('')}</div>`:''}<div class="ship3d-frame"><canvas id="ship3dCanvas" aria-label="Otočný 3D model lodi"></canvas><div class="ship3d-hint">TAŽENÍM OTÁČEJ LODÍ</div></div><div class="ship3d-stats"><span>${c.roleName}</span><span>MK ${s.mk}</span><span>TRUP ${Math.round(s.hp)}/${st.hullMax}</span><span>ÚTOK ${st.atk.toFixed(1)}</span></div>`);
+  const cv=$('#ship3dCanvas'),ctx=cv.getContext('2d'),faces=ship3dFaces(s,r);let lastW=0,lastH=0;
+  const draw=now=>{if($('#modal').hidden||!cv.isConnected){ship3dFrame=0;return;}const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(devicePixelRatio||1,2);if(!w||!h){ship3dFrame=requestAnimationFrame(draw);return;}if(w!==lastW||h!==lastH||cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){lastW=w;lastH=h;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const bg=ctx.createRadialGradient(w*.5,h*.45,1,w*.5,h*.5,Math.max(w,h)*.7);bg.addColorStop(0,'rgba(49,62,76,.55)');bg.addColorStop(1,'rgba(5,8,13,.08)');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);for(let i=0;i<42;i++){const x=(i*83%997)/997*w,y=(i*191%991)/991*h;ctx.fillStyle='rgba(210,225,240,.3)';ctx.fillRect(x,y,1,1);}const yaw=ship3dYaw+now*.00012,cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(ship3dPitch),sp=Math.sin(ship3dPitch),scale=Math.min(w/(Lof(s)*2.6),h/(Wof(s)*3.1));
+    const project=p=>{const x=p[0]*cy-p[1]*sy,y=p[0]*sy+p[1]*cy,z=p[2],yy=y*cp-z*sp,zz=y*sp+z*cp;return {x:w*.5+x*scale,y:h*.53+yy*scale-zz*scale,z:zz};};
+    const ordered=faces.map(f=>({c:f.c,p:f.p.map(project)})).sort((a,b)=>a.p.reduce((n,p)=>n+p.z,0)-b.p.reduce((n,p)=>n+p.z,0));for(const f of ordered){ctx.beginPath();ctx.moveTo(f.p[0].x,f.p[0].y);for(let i=1;i<f.p.length;i++)ctx.lineTo(f.p[i].x,f.p[i].y);ctx.closePath();ctx.fillStyle=f.c;ctx.fill();ctx.strokeStyle='rgba(225,237,250,.34)';ctx.lineWidth=.8;ctx.stroke();}ship3dFrame=requestAnimationFrame(draw);};
+  const Lof=x=>isCapital(x)?4.5+x.mk*.12:2.1+x.mk*.14,Wof=x=>isCapital(x)?1.3+x.mk*.07:1+x.mk*.075;
+  cv.addEventListener('pointerdown',e=>{ship3dPointer={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);});cv.addEventListener('pointermove',e=>{if(!ship3dPointer)return;const dx=e.clientX-ship3dPointer.x,dy=e.clientY-ship3dPointer.y;ship3dPointer={x:e.clientX,y:e.clientY};ship3dYaw+=dx*.012;ship3dPitch=clamp(ship3dPitch+dy*.01,-1.15,1.15);});cv.addEventListener('pointerup',()=>ship3dPointer=null);cv.addEventListener('pointercancel',()=>ship3dPointer=null);
+  ship3dFrame=requestAnimationFrame(draw);
+}
 function needHtml(need, mul = 1) {
   return `<div class="need">${Object.keys(need).map(k => { const n = need[k] * mul, ok = inv(k) >= n;
     return `<span class="${ok ? 'ok' : 'bad'}">${ITEMS[k].n} ${short(inv(k))}/${short(n)}</span>`; }).join('')}</div>`;
@@ -797,6 +833,7 @@ SCREENS.ships = v => {
       h+=`<div class="card${foldCls(s)}"><div class="row sp"><div><div class="big shipbig">${foldBtn(s)}${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${isCapital(s)?'MATEŘSKÁ · VŠECHNY ROLE':shipConfig(s).roleName}</span></div>
         <div class="ship-body">${isCapital(s)?'<div class="sub" style="margin-top:5px">Jedna loď pro přepravu na zakázky, obranný doprovod i těžbu. Každý úkol ji dočasně přepne do příslušné role.</div>':''}
         <div class="sub" style="margin-top:6px">${isCapital(s)?`PŘEPRAVA ${short(stats(s,'cargo').cap)} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${short(stats(s,'mining').cap)} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}`:role==='cargo'?`NÁKLAD ${short(st.cap)} kg · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:role==='defense'?`ÚTOK ${st.atk.toFixed(0)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:`NÁKLAD ${short(st.cap)} kg · LASER ×${st.mine.toFixed(1)}`}</div>
+        <button class="btn sm ghost ship3d-open" data-act="ship3d" data-id="${s.id}">▱ 3D pohled</button>
         ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
         ${appearanceHtml(s)}
         <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div></div>`;
@@ -809,6 +846,7 @@ SCREENS.ships = v => {
     h+=`<div class="card capital-card${foldCls(s)}"><div class="row sp"><div><div class="big shipbig">${foldBtn(s)}${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${s.m?(s.m.escortOf?'OBRANNÝ DOPROVOD':'NA ZAKÁZCE'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax}</div></div><span class="tag">MATEŘSKÁ LOĎ</span></div>
       <div class="ship-body"><div class="sub" style="margin-top:7px">Jedna loď pro zakázky, obranný doprovod i ruční a automatickou těžbu.</div>
       <div class="sub" style="margin-top:6px">PŘEPRAVA ${short(stats(s,'cargo').cap)} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${short(stats(s,'mining').cap)} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}</div>
+      <button class="btn sm ghost ship3d-open" data-act="ship3d" data-id="${s.id}">▱ 3D pohled</button>
       ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
       ${appearanceHtml(s)}
       <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div></div>`;
@@ -935,6 +973,8 @@ const ACT = {
   shipFold: d => { ui.shipOpen = ui.shipOpen || {}; ui.shipOpen[d.id] = !ui.shipOpen[d.id]; render(); },
   mergePrompt: d => mergePrompt(+d.mk,d.role),
   mergeConfirm: d => mergeShips(+d.mk,d.role),
+  ship3d: d => openShip3d(+d.id),
+  ship3dRole: d => {if(ship3dId!=null)openShip3d(ship3dId,d.role);},
   fleetFilter: d => { ui.fleetFilter=d.v||'all'; render(); },
   close: () => closeModal(),
   creativeQty: d => { creativeQty = +d.n; document.querySelectorAll('[data-act=creativeQty]').forEach(b => b.className = 'btn sm ' + (+b.dataset.n === creativeQty ? 'or' : 'ghost')); },
