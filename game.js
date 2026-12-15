@@ -1147,8 +1147,8 @@ function boot() {
     'ARMING DEFENSE TURRETS ..... OK', 'ENEMY SIGNATURES DETECTED .. WARN', 'PIRATE ACTIVITY IN SECTOR 4 . WARN', 'ROUTING ESCORT PROTOCOLS .... OK',
     'RESTORING SAVE SLOTS ....... OK', 'APPLYING INTERFACE THEME ... OK', 'STARTING CLOCK ............. OK', 'ALL SYSTEMS NOMINAL', 'READY.'];
   const el = $('#bootlog'), f = $('#bootfill'); let i = 0; const shown = [];
-  const iv = setInterval(() => { sfx(lines[i].includes('WARN') ? 'blocked' : 'tick'); shown.push(lines[i++]); if (shown.length > 30) shown.shift(); el.textContent = shown.join('\n') + '\n'; f.style.width = (i / lines.length * 100) + '%';
-    if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => { $('#boot').remove(); resetMainMenuIdle(); }, 600); }, 350); } }, 130);
+  const iv = setInterval(() => { if(lines[i].includes('WARN'))sfx('blocked');else if(i%3===0)sfx('tick'); shown.push(lines[i++]); if (shown.length > 30) shown.shift(); el.textContent = shown.join('\n') + '\n'; f.style.width = (i / lines.length * 100) + '%';
+    if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => { $('#boot').remove(); resetMainMenuIdle(); }, 300); }, 150); } }, 55);
 }
 
 
