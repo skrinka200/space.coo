@@ -1,4 +1,4 @@
-const CACHE_NAME = "SPACECO-v60";
+const CACHE_NAME = "SPACECO-v61";
 
 const FILES = [
   "./",

@@ -92,7 +92,7 @@ function newShip(mk, id, role='cargo') {
 }
 function newState() {
   const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, ships: [], orders: [], usedCodes:[], nid: 4,
-    printers: [{job: null}], pspd: 0, tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, battles:[], log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}};
+    tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, battles:[], log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}};
   s.ships.push(newShip(1,1,'cargo'),newShip(1,2,'defense'),newShip(1,3,'mining'));
   return s;
 }
@@ -140,6 +140,8 @@ function showSaveSlots() {
   $('#view').innerHTML = html;
 }
 function normalizeState() {
+  if(Array.isArray(S.printers)){for(const pr of S.printers)if(pr&&pr.job&&ITEMS[pr.job.item])invAdd(pr.job.item,pr.job.qty);}
+  delete S.printers; delete S.pspd;
   S.battles=Array.isArray(S.battles)?S.battles:[];
   S.usedCodes=Array.isArray(S.usedCodes)?S.usedCodes:[];
   const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
@@ -176,7 +178,7 @@ function startSave(slot) {
   activeSaveId = slot.id; S = slot.state; normalizeState();
   ui.screen = 'map'; ui.sel = null; ui.fleet = null;
   $('#nav').style.display = ''; $('#gearButton').hidden = false;
-  tickShips(); tickAuto(); tickPrint(); tickOrders(); render(); save();
+  tickShips(); tickAuto(); tickOrders(); render(); save();
 }
 function createSave() {
   const slots = readSaveSlots();
@@ -329,11 +331,6 @@ function mktMul(id) {
 const buyPrice = id => Math.max(1, Math.round(ITEMS[id].v * mktMul(id) * 1.2));
 const sellPrice = id => Math.max(1, Math.round(ITEMS[id].v * mktMul(id) * .6));
 
-/* tisk */
-const printTime = (id, n) => (6 + 8 * Math.pow(ITEMS[id].r, 1.75)) * n * (n > 1 ? .9 : 1) * (1 - .1 * S.pspd) * 1000;
-const printCost = (id, n) => Math.round(ITEMS[id].v * n * 1.6);
-const pspdCost = () => 1500 * Math.pow(3, S.pspd);
-const slotCost = () => 8 + (S.printers.length - 1) * 7;
 
 /* upgrady */
 const upMats = (kind, lvl) => Object.assign({}, UPG[kind].mats[lvl - 1], lvl === 5 ? {qcore: 1} : {});
@@ -504,15 +501,6 @@ function tickAuto() {
   }
   return ch;
 }
-function tickPrint() {
-  let ch = false; const now = Date.now();
-  for (const pr of S.printers) if (pr.job && now >= pr.job.t1) {
-    invAdd(pr.job.item, pr.job.qty); sfx('complete'); toast(`Vytištěno: ${pr.job.qty}× ${ITEMS[pr.job.item].n}`, 'ok');
-    log(`3D tisk dokončen: <b>${pr.job.qty}× ${ITEMS[pr.job.item].n}</b>`); pr.job = null; ch = true;
-  }
-  return ch;
-}
-
 /* ---------------- UI základy ---------------- */
 const icon = (id, sm) => { const it = ITEMS[id]; return `<div class="ic art${sm ? ' sm' : ''}" style="color:${it.c};border-color:${it.c}" title="${it.n}">${SPACECO_ART.itemArt(id, it)}</div>`; };
 const shipIc = (s, sm) => `<span class="ic art ship${sm ? ' sm' : ''}" style="color:${s.appearance?.color || '#ff5a00'}">${SPACECO_ART.shipArt(s.mk, s.appearance?.color || SPACECO_THEME.accent, s.role)}</span>`;
@@ -552,6 +540,7 @@ function appearanceHtml(s){const a=s.appearance||{color:'#ff5a00',lights:true,or
 const SCREENS = {};
 
 const ACCENTS = [['#ff5a00', 'Oranžová (výchozí)'], ['#ff3d3d', 'Červená'], ['#ffd400', 'Žlutá'], ['#7dff8a', 'Zelená'], ['#22d3ee', 'Azurová'], ['#4d8dff', 'Modrá'], ['#a45cff', 'Fialová'], ['#ff4fa3', 'Růžová'], ['#ffffff', 'Bílá']];
+if (!ACCENTS.some(a => a[0] === SPACECO_THEME.accent)) SPACECO_THEME.set('#ff5a00');
 SCREENS.settings = v => {
   const soundOn = window.SPACECO_SFX ? window.SPACECO_SFX.enabled : true;
   v.innerHTML = `<div class="hd"><div><h1>Nastavení</h1><div class="sub">ZVUK, POSTUP A TAJNÉ KÓDY</div></div>${S?'':'<button class="btn sm ghost" data-act="mainMenu">← MENU</button>'}</div>
@@ -563,11 +552,11 @@ SCREENS.settings = v => {
     <div class="card settings-card"><h2>Vzhled hry</h2><p>Vyber tmavý nebo světlý režim. Volba zůstane uložená i po zavření hry.</p>
     <div class="theme-options"><button class="btn ${SPACECO_THEME.mode==='dark'?'or':'ghost'}" data-act="themeMode" data-mode="dark" aria-pressed="${SPACECO_THEME.mode==='dark'}">☾ Tmavý</button>
     <button class="btn ${SPACECO_THEME.mode==='light'?'or':'ghost'}" data-act="themeMode" data-mode="light" aria-pressed="${SPACECO_THEME.mode==='light'}">☀ Světlý</button></div></div>
-    <div class="card settings-card"><div class="row sp"><div><h2>Barva rozhraní</h2><p>Výchozí je oranžová. Vyber si vlastní barvu nebo zvol libovolnou přes paletu. Přebarví se i ikona v hře.</p></div><img class="gameicon" src="${SPACECO_ART.lastIcon || './icon-192.png'}" alt="Ikona hry" width="56" height="56" style="flex:none;border:1px solid var(--line)"></div>
-    <div class="swatches">${ACCENTS.map(([c, n]) => `<button class="swatch ${SPACECO_THEME.accent === c ? 'on' : ''}" style="background:${c}" title="${n}" aria-label="${n}" data-act="accent" data-c="${c}"></button>`).join('')}
-    <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
+    <div class="card settings-card"><div class="row sp"><div><h2>Barva rozhraní</h2><p>Výchozí je oranžová. Vyber si jednu z přednastavených barev. Přebarví se i ikona v hře.</p></div><img class="gameicon" src="${SPACECO_ART.lastIcon || './icon-192.png'}" alt="Ikona hry" width="56" height="56" style="flex:none;border:1px solid var(--line)"></div>
+    <div class="swatches">${ACCENTS.map(([c, n]) => `<button class="swatch ${SPACECO_THEME.accent === c ? 'on' : ''}" style="background:${c}" title="${n}" aria-label="${n}" data-act="accent" data-c="${c}"></button>`).join('')}</div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">DÍLNA</span><div><b>Bez 3D tiskárny, jen přednastavené barvy</b><p>3D tisk byl odebrán, v dílně zůstává craft a moduly. Barvu rozhraní vybíráš jen z přednastavených barev.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">FLOTILA</span><div><b>Mapa a flotila v jedné záložce</b><p>Záložka Flotila má mapu, detail planety, poslední události a u každé lodi její činnost, stav trupu a tlačítko opravy.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">PŘEDMĚTY</span><div><b>Elektronika a nové materiály</b><p>Nové materiály: plast, guma, hliníkový plech, měděný drát, magnet, LED, čočka, paměť, displej, anténa a měnič. Nová elektronika: mobil, tablet, notebook, počítač, monitor, klávesnice, myš, podložka, gamepad, sluchátka, webkamera, mikrofon, hodinky, router, reproduktor, televize, konzole, VR headset, dron, fotoaparát, powerbanka, flash disk, SSD a nabíječka. Vyrábí se v dílně a objednávají si je planety.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">LODĚ</span><div><b>Sloty na moduly</b><p>Moduly se vybírají jako sloty v Minecraftu: klikni na čtvercový slot a v nabídce vyber obrázek modulu (štít, zbraň nebo nákladní prostor podle role lodi). Nasazený modul poznáš podle ✔, odebereš ho tlačítkem dole.</p></div></div>
@@ -601,7 +590,7 @@ SCREENS.map = v => {
   if (S.tip) h += `<div class="card"><div class="row sp"><h2>Jak začít</h2><button class="btn sm ghost" data-act="tipOff">OK</button></div>
     <div class="log" style="margin-top:6px"><div>1 · <b>TĚŽBA</b> – vyleť, joystickem lítej a laserem těž rudy.</div>
     <div>2 · <b>ZAKÁZKY</b> – přijmi objednávku od NPC a vyšli loď s nákladem.</div>
-    <div>3 · <b>DÍLNA</b> – craftuj věci nebo je vytiskni na 3D tiskárně.</div>
+    <div>3 · <b>DÍLNA</b> – craftuj věci a moduly pro lodě.</div>
     <div>4 · <b>OBCHOD</b> – kupuj lepší lodě Mk1–Mk10 a upgrady.</div></div></div>`;
   h += `<div id="mapwrap"><canvas id="mapc"></canvas><i class="cross" style="left:6px;top:6px"></i><i class="cross" style="right:6px;top:6px"></i><i class="cross" style="left:6px;bottom:6px"></i><i class="cross" style="right:6px;bottom:6px"></i></div>`;
   if (p) {
@@ -788,9 +777,8 @@ function catChips(ids) {
   return `<div class="catchips"><button class="chip ${!ui.wcat ? 'on' : ''}" data-act="wcat" data-v="">Vše</button>${types.map(t => `<button class="chip ${ui.wcat === t ? 'on' : ''}" data-act="wcat" data-v="${t}">${t}</button>`).join('')}</div>`;
 }
 SCREENS.work = v => {
-  const busy = S.printers.filter(p => p.job).length;
-  let h = `<div class="hd"><div><h1>Dílna</h1><div class="sub">CRAFT · 3D TISK</div></div><span class="tag">${busy}/${S.printers.length} TISK</span></div>
-    <div class="tabs"><button class="${ui.work === 'craft' ? 'on' : ''}" data-act="tab" data-k="work" data-v="craft">Craft</button><button class="${ui.work === 'modules' ? 'on' : ''}" data-act="tab" data-k="work" data-v="modules">Moduly lodí</button><button class="${ui.work === 'print' ? 'on' : ''}" data-act="tab" data-k="work" data-v="print">3D tiskárny</button></div>`;
+  let h = `<div class="hd"><div><h1>Dílna</h1><div class="sub">CRAFT · MODULY</div></div></div>
+    <div class="tabs"><button class="${ui.work === 'craft' ? 'on' : ''}" data-act="tab" data-k="work" data-v="craft">Craft</button><button class="${ui.work === 'modules' ? 'on' : ''}" data-act="tab" data-k="work" data-v="modules">Moduly lodí</button></div>`;
   if (ui.work === 'craft') {
     const ids = Object.keys(RECIPES).filter(id => !MODULES[id]);
     h += catChips(ids);
@@ -811,29 +799,6 @@ SCREENS.work = v => {
       h+=`<div class="card ${can?'':'dim'}"><div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div><div class="sub">${{shield:'Zvyšuje štít a odolnost',cargo:'Zvyšuje nákladní prostor',weapon:'Zvyšuje útok a těžební výkon'}[kind]} · máš ${inv(id)}</div></div></div>
       <div class="row sp" style="margin-top:8px">${needHtml(r.in)}<button class="btn sm ${can?'or':'off'}" data-act="craft" data-id="${id}" data-n="1">Vyrobit</button></div></div>`;
     }
-  } else {
-    S.printers.forEach((pr, i) => {
-      if (pr.job) { const j = pr.job, rem = j.t1 - Date.now(), tk = Math.max(1, Math.ceil(rem / 300000));
-        h += `<div class="card"><div class="row">${icon(j.item)}<div class="grow"><div class="row sp"><div class="big">TISKÁRNA ${i + 1}</div><span class="tag">TISKNE</span></div>
-          <div class="sub">${j.qty}× ${ITEMS[j.item].n.toUpperCase()} · zbývá <span data-cd="${j.t1}" class="mono"></span></div></div></div>
-          <div class="bar" style="margin:8px 0"><i data-pr="${j.t0},${j.t1}"></i></div>
-          <button class="btn sm ghost" data-act="finishPrint" data-i="${i}" data-c="${tk}">Dokončit hned · ${tk} ◈</button></div>`;
-      } else h += `<div class="card dim"><div class="row sp"><div class="big">TISKÁRNA ${i + 1}</div><span class="tag d">VOLNÁ</span></div></div>`;
-    });
-    h += `<div class="card dim"><div class="row sp"><div><h2>Rychlost tisku</h2><div class="sub">ÚROVEŇ ${S.pspd}/5 · −10 % času / úroveň</div></div>
-      <button class="btn sm ${S.pspd < 5 && S.money >= pspdCost() ? 'or' : 'off'}" data-act="pspd">${S.pspd < 5 ? 'Upgrade ' + money(pspdCost()) : 'MAX'}</button></div></div>`;
-    h += `<div class="sec">Tisk věcí · cena 1.6× hodnota</div>`;
-    const pids = Object.keys(ITEMS).filter(id => !ITEMS[id].noPrint);
-    h += catChips(pids);
-    let lastP = ''; h += '<div class="wgrid">';
-    for (const id of pids) {
-      const it = ITEMS[id]; if (ui.wcat && ui.wcat !== it.t) continue;
-      if (it.t !== lastP) { lastP = it.t; h += `<div class="sec">${it.t}</div>`; }
-      h += `<div class="card wtile"><div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
-        <div class="sub">VZ. ${it.r} · ${mmss(printTime(id, 1))}/ks</div></div></div>
-        <div class="btns pbtns" style="margin-top:6px">${[1, 5, 10].map(n => `<button class="btn sm ${S.money >= printCost(id, n) ? '' : 'off'}" data-act="print" data-id="${id}" data-n="${n}">${n}×<br><small>${money(printCost(id, n))}</small></button>`).join('')}</div></div>`;
-    }
-    h += '</div>';
   }
   v.innerHTML = h;
 };
@@ -886,9 +851,9 @@ SCREENS.shop = v => {
   } else {
     h += `<div class="sub" style="margin-bottom:10px">VZÁCNÉ TOKENY ◈ – ZÍSKÁŠ JE ZA RIZIKOVÉ ZAKÁZKY A OBČAS PŘI TĚŽBĚ ROPADIA.</div>`;
     for (const t of TOKEN_SHOP) {
-      const cost = t.slot ? slotCost() : t.cost, can = S.tokens >= cost && !(t.slot && S.printers.length >= 4);
-      h += `<div class="card"><div class="row sp"><div class="grow"><div class="big">${t.n.toUpperCase()}</div><div class="sub">${t.d}${t.slot ? ` · máš ${S.printers.length}/4` : ''}</div></div>
-        <button class="btn sm ${can ? 'or' : 'off'}" data-act="tokBuy" data-id="${t.id}">${t.slot && S.printers.length >= 4 ? 'MAX' : cost + ' ◈'}</button></div></div>`;
+      const cost = t.cost, can = S.tokens >= cost;
+      h += `<div class="card"><div class="row sp"><div class="grow"><div class="big">${t.n.toUpperCase()}</div><div class="sub">${t.d}</div></div>
+        <button class="btn sm ${can ? 'or' : 'off'}" data-act="tokBuy" data-id="${t.id}">${cost + ' ◈'}</button></div></div>`;
     }
   }
   v.innerHTML = h;
@@ -939,12 +904,6 @@ const ACT = {
   repair: d => { const s = S.ships.find(x => x.id === +d.id); if(!s||s.battleId)return; const st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
     if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },
   craft: d => { const r = RECIPES[d.id], n = +d.n; if (!hasAll(r.in, n)) return; takeAll(r.in, n); invAdd(d.id, r.out * n); sfx('craft'); toast(`Vyrobeno ${r.out * n}× ${ITEMS[d.id].n}`, 'ok'); render(); },
-  print: d => { const n = +d.n, c = printCost(d.id, n), pr = S.printers.find(p => !p.job);
-    if (!pr) return toast('Všechny tiskárny jsou obsazené', 'bad'); if (S.money < c) return toast('Nemáš ' + money(c), 'bad');
-    S.money -= c; const now = Date.now(); pr.job = {item: d.id, qty: n, t0: now, t1: now + printTime(d.id, n)}; sfx('print'); toast('Tisk zahájen', 'ok'); render(); },
-  finishPrint: d => { const pr = S.printers[+d.i], c = +d.c; if (!pr || !pr.job) return; if (S.tokens < c) return toast('Chybí tokeny ◈', 'bad');
-    S.tokens -= c; pr.job.t1 = Date.now(); tickPrint(); render(); },
-  pspd: () => { if (S.pspd >= 5 || S.money < pspdCost()) return; S.money -= pspdCost(); S.pspd++; sfx('upgrade'); toast('Tiskárny zrychleny', 'ok'); render(); },
   buyShip: d => { const b = SHIPS.find(x=>x.mk===+d.mk&&x.role===d.role); if (!b||!b.price) return; if (b.capital&&S.ships.some(s=>s.mk===b.mk)) return toast('Tuhle mateřskou loď už máš', 'bad'); if (S.money < b.price || S.tokens < b.tok) return toast('Nemáš dost prostředků', 'bad');
     S.money -= b.price; S.tokens -= b.tok; S.ships.push(newShip(b.mk, S.nid++,b.role)); sfx('purchase'); toast(`Koupena loď Mk${b.mk} ${b.n}`, 'ok'); log(`Koupena loď <b>Mk${b.mk} ${b.n}</b>`); render(); },
   slotOpen: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m) return toast('Loď je na cestě', 'bad'); sfx('ui'); openModal(slotPickerHtml(s, d.slot)); },
@@ -971,9 +930,9 @@ const ACT = {
     save(); sfx('upgrade'); toast(t.n + ' vylepšeno na úroveň ' + (lvl + 1), 'ok'); render();
   },  buy: d => { const n = +d.n, c = buyPrice(d.id) * n; if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; invAdd(d.id, n); sfx('purchase'); render(); },
   sell: d => { const n = Math.min(+d.n, inv(d.id)); if (!n) return; const g = sellPrice(d.id) * n; S.money += g; invAdd(d.id, -n); sfx('sale'); toast(`Prodáno za ${money(g)}`, 'ok'); render(); },
-  tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), c = t.slot ? slotCost() : t.cost;
-    if (t.slot && S.printers.length >= 4) return; if (S.tokens < c) return toast('Nemáš dost tokenů ◈', 'bad');
-    S.tokens -= c; sfx('purchase'); if (t.slot) S.printers.push({job: null}); else for (const k in t.give) invAdd(k, t.give[k]); toast('Koupeno: ' + t.n, 'ok'); render(); },
+  tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), c = t.cost;
+    if (S.tokens < c) return toast('Nemáš dost tokenů ◈', 'bad');
+    S.tokens -= c; sfx('purchase'); for (const k in t.give) invAdd(k, t.give[k]); toast('Koupeno: ' + t.n, 'ok'); render(); },
   autoOpen: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m || s.auto || (s.role !== 'mining'&&!isCapital(s))) return; const st = stats(s,'mining');
     openModal(`<div class="row sp"><h1>Auto těžba</h1><button class="btn sm ghost" data-act="close">✕</button></div><div class="sub" style="margin-bottom:10px">${shipName(s)} · vyber rudu, kterou bude loď těžit sama.</div>` +
       ROCKS.map(r => { const rt = autoRate(st, r.id); return `<div class="card"><div class="row sp"><div class="row grow">${icon(r.id)}<div><div class="big">${ITEMS[r.id].n.toUpperCase()}</div><div class="sub">${rt.toFixed(1)} ks/min · ~${money(rt * ITEMS[r.id].v)}/min</div></div></div>
@@ -1056,7 +1015,6 @@ function render() {
 function hud() {
   $('#hMoney').textContent = money(S.money); $('#hTok').textContent = '◈ ' + S.tokens;
   const nOrd = S.orders.filter(o => itemsHave(o.items)).length, e1 = $('#bOrd'); e1.textContent = nOrd; e1.style.display = nOrd ? 'block' : 'none';
-  const nb = S.printers.filter(p => p.job).length, e2 = $('#bWork'); e2.textContent = nb; e2.style.display = nb ? 'block' : 'none';
 }
 function updateTimers() {
   const now = Date.now();
@@ -1118,9 +1076,9 @@ document.addEventListener('click', e => {
 /* ---------------- hlavní smyčka ---------------- */
 function tick() {
   if (!S) return;
-  const a0 = tickAuto(), a = tickShips() || (a0 && ui.screen === 'mine'), b = tickPrint(), c = tickOrders(), battleChanged=tickBattles();
+  const a0 = tickAuto(), a = tickShips() || (a0 && ui.screen === 'mine'), c = tickOrders(), battleChanged=tickBattles();
   if (ui.screen === 'mine' && !Mining.running && $('#modal').hidden && (ui.dtick = (ui.dtick || 0) + 1) % 4 === 0) render();
-  if (a || b || battleChanged || (c && ui.screen === 'orders' && $('#modal').hidden)) { if ($('#modal').hidden || a || battleChanged) render(); }
+  if (a || battleChanged || (c && ui.screen === 'orders' && $('#modal').hidden)) { if ($('#modal').hidden || a || battleChanged) render(); }
   else { hud(); updateTimers(); }
 }
 
@@ -1129,7 +1087,7 @@ function boot() {
   const lines = ['SPACE.CO TERMINAL v1.0', 'BIOS CHECK ................. OK', 'MOUNTING CARGO BAY ......... OK', 'ESTABLISHING UPLINK ........ OK',
     'HANDSHAKE WITH RELAY-7 ..... OK', 'DECRYPTING STAR CHARTS ..... OK', 'LOADING FLEET REGISTRY ..... OK', 'SYNCING ' + np + ' PLANETARY NODES . OK',
     'INDEXING ' + ni + ' MATERIALS ..... OK', 'WARMING UP FUSION CORE ..... OK', 'CHARGING SHIELD CAPACITORS . OK', 'CALIBRATING MINING LASERS .. OK',
-    'CALIBRATING 3D PRINTERS .... OK', 'FUELING TRANSPORT SHIPS .... OK', 'CHECKING HULL INTEGRITY ..... OK', 'SCANNING ASTEROID BELTS ..... OK',
+    'FUELING TRANSPORT SHIPS .... OK', 'CHECKING HULL INTEGRITY ..... OK', 'SCANNING ASTEROID BELTS ..... OK',
     'PRICING MARKET ORDERS ...... OK', 'CONTACTING ALIEN CLIENTS ... OK', 'TRANSLATING ALIEN DIALECTS . OK', 'LOADING CONTRACT BOARD ...... OK',
     'ARMING DEFENSE TURRETS ..... OK', 'ENEMY SIGNATURES DETECTED .. WARN', 'PIRATE ACTIVITY IN SECTOR 4 . WARN', 'ROUTING ESCORT PROTOCOLS .... OK',
     'RESTORING SAVE SLOTS ....... OK', 'APPLYING INTERFACE THEME ... OK', 'STARTING CLOCK ............. OK', 'ALL SYSTEMS NOMINAL', 'READY.'];
@@ -1150,7 +1108,7 @@ function startGlitch() {
     () => 'SIGNAL LOST ... RETRY', () => 'UPLINK 0x' + hex(4) + ' DROPPED', () => 'ERR_' + hex(3) + ': PACKET CORRUPT', () => 'RELAY-' + (1 + R(9)) + ' >> NO CARRIER',
     () => 'SCANNING SECTOR ' + (1 + R(22)), () => 'ENEMY SIGNATURE ?? ' + hex(2), () => 'CARGO HASH ' + hex(8), () => 'FLEET REGISTRY SYNC ' + (60 + R(40)) + '%',
     () => 'SHIELD CAP ' + (20 + R(80)) + '% // OK', () => 'WARP COIL TEMP ' + (300 + R(400)) + 'K', () => 'MEM 0x' + hex(6) + ' ' + hex(8), () => 'PIRATES NEAR NODE ' + (1 + R(22)),
-    () => 'TRANSLATING ALIEN DIALECT ...', () => 'AUTOPILOT: STANDBY', () => 'PRINTER QUEUE CHECK ... OK', () => 'DECRYPT ' + hex(12), () => 'SPACE.CO // v1.0 // ' + hex(4),
+    () => 'TRANSLATING ALIEN DIALECT ...', () => 'AUTOPILOT: STANDBY', () => 'DECRYPT ' + hex(12), () => 'SPACE.CO // v1.0 // ' + hex(4),
     () => 'ORBIT DRIFT +' + (R(90) / 10).toFixed(1) + '°', () => 'FUEL LINE PRESSURE ' + (80 + R(40)), () => 'NOISE ' + '▒▓█░'.repeat(2 + R(4)).slice(0, 4 + R(8))
   ];
   const chars = '█▓▒░#$%&@01<>/\\|=+*';
@@ -1174,8 +1132,8 @@ function startGlitch() {
   setTimeout(spawn, 250);
 }
 
-document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); if (e.target.id === 'musicVol' && window.SPACECO_MUSIC) SPACECO_MUSIC.setVol(e.target.value / 100); if(e.target.id==='battleAmmoCannon')ui.battleAmmoCannon=Math.max(0,Math.floor(+e.target.value||0));if(e.target.id==='battleAmmoDrill')ui.battleAmmoDrill=Math.max(0,Math.floor(+e.target.value||0)); });
-document.addEventListener('change', e => { if (e.target.id === 'accentPick') render(); if (e.target.matches && e.target.matches('[data-escort]')) refreshChances(); if(e.target.matches&&e.target.matches('[data-battle-role]')){ui.battleRoles[e.target.dataset.battleRole]=e.target.value;render();} });
+document.addEventListener('input', e => { if (e.target.id === 'musicVol' && window.SPACECO_MUSIC) SPACECO_MUSIC.setVol(e.target.value / 100); if(e.target.id==='battleAmmoCannon')ui.battleAmmoCannon=Math.max(0,Math.floor(+e.target.value||0));if(e.target.id==='battleAmmoDrill')ui.battleAmmoDrill=Math.max(0,Math.floor(+e.target.value||0)); });
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-escort]')) refreshChances(); if(e.target.matches&&e.target.matches('[data-battle-role]')){ui.battleRoles[e.target.dataset.battleRole]=e.target.value;render();} });
 function init() {
   readSaveSlots();
   showMainMenu();

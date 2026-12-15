@@ -1,6 +1,6 @@
 /* SPACE.CO – herní data */
 const ITEMS = {
-  // rudy (k)=kód ikony, v=základní cena $, w=váha kg, r=vzácnost (ovlivňuje dobu tisku)
+  // rudy (k)=kód ikony, v=základní cena $, w=váha kg, r=vzácnost
   stone:    {n:'Kámen',    k:'ST', c:'#9aa0a6', v:6,    w:2.5, r:1, t:'ruda'},
   coal:     {n:'Uhlí',     k:'UH', c:'#8a7f78', v:10,   w:2.5, r:1, t:'ruda'},
   ice:      {n:'Led',      k:'LD', c:'#bfefff', v:12,   w:2,   r:1, t:'ruda'},
@@ -63,7 +63,7 @@ const ITEMS = {
   shield:   {n:'Štítový generátor', k:'SG', c:'#5aa8ff', v:1200, w:10, r:7, t:'stroj'},
   robot:    {n:'Robot',     k:'RB', c:'#d0d0ff', v:1350, w:14,  r:7, t:'stroj'},
   warp:     {n:'Warp cívka', k:'WC', c:'#c06bff', v:2400, w:18,  r:9, t:'stroj'},
-  qcore:    {n:'Kvantové jádro',k:'QC', c:'#ff5a00', v:0, w:0.5, r:0, t:'vzácné', noPrint:true},
+  qcore:    {n:'Kvantové jádro',k:'QC', c:'#ff5a00', v:0, w:0.5, r:0, t:'vzácné'},
   ammo_cannon:{n:'Náboj do kanónu',k:'NK',c:'#ff765c',v:18,w:.18,r:2,t:'munice'},
   ammo_drill:{n:'Vrtáková náplň',k:'VN',c:'#ffb347',v:24,w:.24,r:3,t:'munice'}
 };
@@ -207,8 +207,7 @@ const TOKEN_SHOP = [
   {id:'t_reac',  n:'Fúzní reaktor ×1', d:'Hotový stroj, bez craftění.',   cost:5, give:{reactor:1}},
   {id:'t_he3',   n:'Hélium-3 ×4',      d:'Palivo pro warp cívky.',         cost:4, give:{helium3:4}},
   {id:'t_urn',   n:'Uran ×6',          d:'Radioaktivní svazek.',          cost:3, give:{uranium:6}},
-  {id:'t_warp',  n:'Warp cívka ×1',    d:'Hotový stroj nejvyšší třídy.',  cost:7, give:{warp:1}},
-  {id:'t_slot',  n:'3D tiskárna – další slot', d:'Tiskni více věcí najednou.', cost:null, slot:true}
+  {id:'t_warp',  n:'Warp cívka ×1',    d:'Hotový stroj nejvyšší třídy.',  cost:7, give:{warp:1}}
 ];
 
 const SHIP_LEVELS = [

@@ -270,8 +270,6 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 .swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .swatch{width:34px;height:34px;border:2px solid #333;padding:0}
 .swatch.on{border-color:#fff;box-shadow:inset 0 0 0 2px #000}
-.swatch-custom{width:34px;height:34px;padding:0;border:2px solid #333;background:none}
-.swatch-custom.on{border-color:#fff}
 
 /* Hlavní nabídka a video na pozadí */
 #mainMenu{position:fixed;inset:0;z-index:120;display:grid;place-items:center;overflow:hidden;background:#030509;color:#fff}
@@ -305,7 +303,7 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 :root[data-theme="light"] .sfx-toggle,:root[data-theme="light"] .settings-btn{background:var(--panel);border-color:var(--line);color:var(--fg)}
 :root[data-theme="light"] #soundbtn{color:var(--fg);border-color:var(--line)}
 :root[data-theme="light"] .swatch{border-color:#aaa69e}
-:root[data-theme="light"] .swatch.on,:root[data-theme="light"] .swatch-custom.on{border-color:var(--fg);box-shadow:inset 0 0 0 2px var(--bg)}
+:root[data-theme="light"] .swatch.on{border-color:var(--fg);box-shadow:inset 0 0 0 2px var(--bg)}
 :root[data-theme="light"] .bar.w i{background:var(--or)}
 :root[data-theme="light"] .module-option.module-remove{color:var(--bad)}
 
