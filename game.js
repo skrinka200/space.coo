@@ -241,8 +241,11 @@ function simCombat(st, hp, en, shieldHp=0) {
   return {win: e <= 0, hpLeft: Math.max(0, h),shieldLeft:Math.max(0,sh)};
 }
 function winChance(st, hp, d, shield=0, enemyFactory=enemyFor) {
-  let w = 0; const n = 50;
-  for (let i = 0; i < n; i++) if (simCombat(st, hp, enemyFactory(d),shield).win) w++;
+  /* stejné vstupy = stejný výsledek: pevný seed + hodně simulací, aby šance neskákala */
+  let w = 0; const n = 600, orig = Math.random; let seed = 123456789;
+  Math.random = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
+  try { for (let i = 0; i < n; i++) if (simCombat(st, hp, enemyFactory(d),shield).win) w++; }
+  finally { Math.random = orig; }
   return w / n;
 }
 const BATTLE_TARGETS=[
@@ -742,8 +745,8 @@ SCREENS.mine = v => {
   v.innerHTML = h;
 };
 
-const foldBtn = s => { const c = !!(ui.shipCol && ui.shipCol[s.id]); return `<button class="shipfold" data-act="shipFold" data-id="${s.id}" aria-expanded="${!c}" aria-label="${c ? 'Rozbalit' : 'Sbalit'} loď">${c ? '▸' : '▾'}</button>`; };
-const foldCls = s => ui.shipCol && ui.shipCol[s.id] ? ' collapsed' : '';
+const foldBtn = s => { const c = !(ui.shipOpen && ui.shipOpen[s.id]); return `<button class="shipfold" data-act="shipFold" data-id="${s.id}" aria-expanded="${!c}" aria-label="${c ? 'Rozbalit' : 'Sbalit'} loď">${c ? '▸' : '▾'}</button>`; };
+const foldCls = s => ui.shipOpen && ui.shipOpen[s.id] ? '' : ' collapsed';
 SCREENS.ships = v => {
   const labels={cargo:'Nákladní lodě',defense:'Obranné lodě',mining:'Těžební lodě'};
   let h=`<div class="hd"><div><h1>Lodě</h1><div class="sub">FLOTILA · SLOTY · MODULY</div></div><span class="tag">17 MK · 3 ROLE</span></div>`;
@@ -885,7 +888,7 @@ const ACT = {
   mainMenu: () => showMainMenu(),
   tab: d => { ui[d.k] = d.v; render(); },
   fleet: d => { ui.fleet = +d.id; render(); },
-  shipFold: d => { ui.shipCol = ui.shipCol || {}; ui.shipCol[d.id] = !ui.shipCol[d.id]; render(); },
+  shipFold: d => { ui.shipOpen = ui.shipOpen || {}; ui.shipOpen[d.id] = !ui.shipOpen[d.id]; render(); },
   close: () => closeModal(),
   creativeQty: d => { creativeQty = +d.n; document.querySelectorAll('[data-act=creativeQty]').forEach(b => b.className = 'btn sm ' + (+b.dataset.n === creativeQty ? 'or' : 'ghost')); },
   creativeMoney: d => { if (!S) return; S.money += +d.n; save(); sfx('sale'); render(); toast('+' + money(+d.n), 'ok'); },
