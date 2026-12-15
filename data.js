@@ -213,19 +213,19 @@ const TOKEN_SHOP = [
 const SHIP_LEVELS = [
   {mk:1, n:'Kurýr',    spd:1.00, cap:150,  hull:100,  arm:0,  atk:5,   fuel:1.00, price:0,        tok:0},
   {mk:2, n:'Nosič',    spd:1.25, cap:260,  hull:140,  arm:2,  atk:8,   fuel:0.95, price:2500,     tok:0},
-  {mk:3, n:'Skokan',   spd:1.55, cap:420,  hull:200,  arm:4,  atk:13,  fuel:0.90, price:9000,     tok:0},
-  {mk:4, n:'Strážce',  spd:1.90, cap:650,  hull:280,  arm:7,  atk:20,  fuel:0.86, price:25000,    tok:0},
-  {mk:5, n:'Meteor',   spd:2.35, cap:950,  hull:380,  arm:10, atk:30,  fuel:0.82, price:65000,    tok:0},
-  {mk:6, n:'Titán',    spd:2.90, cap:1400, hull:520,  arm:14, atk:44,  fuel:0.78, price:150000,   tok:0},
-  {mk:7, n:'Komodor',  spd:3.60, cap:2000, hull:700,  arm:19, atk:62,  fuel:0.74, price:340000,   tok:0},
-  {mk:8, n:'Pulsar',   spd:4.40, cap:2900, hull:950,  arm:25, atk:85,  fuel:0.70, price:750000,   tok:5},
-  {mk:9, n:'Kvazar',   spd:5.40, cap:4200, hull:1300, arm:32, atk:115, fuel:0.66, price:1600000,  tok:12},
-  {mk:10,n:'Monolit',  spd:6.80, cap:6000, hull:1800, arm:40, atk:160, fuel:0.60, price:3500000,  tok:25},
-  {mk:11,n:'Obsidian',   spd:8.40, cap:8000,  hull:2400, arm:48, atk:210, fuel:0.57, price:7000000,   tok:30},
-  {mk:12,n:'Fénix',      spd:10.20,cap:10500, hull:3200, arm:58, atk:280, fuel:0.54, price:16000000,  tok:45},
-  {mk:13,n:'Hyperion',   spd:12.50,cap:14000, hull:4300, arm:70, atk:370, fuel:0.51, price:36000000,  tok:65},
-  {mk:14,n:'Astra',      spd:15.30,cap:19000, hull:5800, arm:84, atk:490, fuel:0.48, price:80000000,  tok:90},
-  {mk:15,n:'Nekonečno',  spd:18.80,cap:26000, hull:7800, arm:100,atk:650, fuel:0.44, price:160000000, tok:120},
+  {mk:3, n:'Skokan',   spd:1.55, cap:420,  hull:200,  arm:4,  atk:30,  fuel:0.90, price:6500,     tok:0},
+  {mk:4, n:'Strážce',  spd:1.90, cap:650,  hull:280,  arm:7,  atk:42,  fuel:0.86, price:14000,    tok:0},
+  {mk:5, n:'Meteor',   spd:2.35, cap:950,  hull:380,  arm:10, atk:60,  fuel:0.82, price:30000,    tok:0},
+  {mk:6, n:'Titán',    spd:2.90, cap:1400, hull:520,  arm:14, atk:84,  fuel:0.78, price:65000,   tok:0},
+  {mk:7, n:'Komodor',  spd:3.60, cap:2000, hull:700,  arm:19, atk:114, fuel:0.74, price:140000,  tok:0},
+  {mk:8, n:'Pulsar',   spd:4.40, cap:2900, hull:950,  arm:25, atk:150, fuel:0.70, price:300000,  tok:5},
+  {mk:9, n:'Kvazar',   spd:5.40, cap:4200, hull:1300, arm:32, atk:192, fuel:0.66, price:650000, tok:12},
+  {mk:10,n:'Monolit',  spd:6.80, cap:6000, hull:1800, arm:40, atk:240, fuel:0.60, price:1400000,tok:25},
+  {mk:11,n:'Obsidian',   spd:8.40,  cap:8000,  hull:2400, arm:48, atk:300, fuel:0.57, price:2800000, tok:30},
+  {mk:12,n:'Fénix',      spd:10.20, cap:10500, hull:3200, arm:58, atk:372, fuel:0.54, price:5600000, tok:45},
+  {mk:13,n:'Hyperion',   spd:12.50, cap:14000, hull:4300, arm:70, atk:456, fuel:0.51, price:11200000,tok:65},
+  {mk:14,n:'Astra',      spd:15.30, cap:19000, hull:5800, arm:84, atk:552, fuel:0.48, price:22400000,tok:90},
+  {mk:15,n:'Nekonečno',  spd:18.80, cap:26000, hull:7800, arm:100,atk:660, fuel:0.44, price:44800000,tok:120},
   {mk:16,n:'Prometheus', capital:'prometheus',spd:21.5,cap:52000,hull:18000,arm:180,atk:1250,fuel:.40,price:850000000,tok:350},
   {mk:17,n:'Odyssey',capital:'odyssey',spd:23.5,cap:90000,hull:28000,arm:260,atk:1900,fuel:.35,price:1800000000,tok:700}
 ];
@@ -234,13 +234,11 @@ const SHIP_ROLES = {
   defense:{n:'Obranná',slots:['shield','weapon'],spd:.9,cap:.35,hull:1.45,arm:1.55,atk:1.5,fuel:1.15},
   mining:{n:'Těžební',slots:['cargo','weapon'],spd:1.05,cap:.8,hull:.95,arm:1,atk:1.2,fuel:.95}
 };
-// Těžební lodě mají výraznější růst útoku mezi Mk, aby se vyšší třída vyplatila místo nákupu několika levných lodí.
-const MINING_ATTACK = [0,6,9.6,30,42,60,84,114,150,192,240,300,372,456,552,660];
 const SHIPS = SHIP_LEVELS.flatMap(base => Object.entries(SHIP_ROLES).map(([role, cfg]) => ({
   ...base, role, roleName:base.capital?'Mateřská':cfg.n, slots:base.capital?['shield','cargo','weapon']:cfg.slots, n:base.capital?base.n:`${cfg.n} ${base.n}`,
   spd:+(base.spd*cfg.spd).toFixed(2), cap:Math.round(base.cap*cfg.cap),
-  hull:Math.round(base.hull*cfg.hull), arm:Math.round(base.arm*cfg.arm), atk:role==='mining'?(MINING_ATTACK[base.mk]??+(base.atk*cfg.atk).toFixed(1)):+(base.atk*cfg.atk).toFixed(1), fuel:+(base.fuel*cfg.fuel).toFixed(2),
-  price:base.mk===1?0:role==='mining'&&base.mk===3?6500:Math.round(base.price*(role==='cargo'?1:role==='defense'?1.1:.95)), tok:base.tok
+  hull:Math.round(base.hull*cfg.hull), arm:Math.round(base.arm*cfg.arm), atk:+(base.atk*cfg.atk).toFixed(1), fuel:+(base.fuel*cfg.fuel).toFixed(2),
+  price:base.mk===1?0:Math.round(base.price*(role==='cargo'?1:role==='defense'?1.1:.95)), tok:base.tok
 })));
 
 // upgrady lodí: 5 úrovní, každá potřebuje materiály ($ se škáluje podle Mk lodi)
