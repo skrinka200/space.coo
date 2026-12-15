@@ -742,30 +742,32 @@ SCREENS.mine = v => {
   v.innerHTML = h;
 };
 
+const foldBtn = s => { const c = !!(ui.shipCol && ui.shipCol[s.id]); return `<button class="shipfold" data-act="shipFold" data-id="${s.id}" aria-expanded="${!c}" aria-label="${c ? 'Rozbalit' : 'Sbalit'} loď">${c ? '▸' : '▾'}</button>`; };
+const foldCls = s => ui.shipCol && ui.shipCol[s.id] ? ' collapsed' : '';
 SCREENS.ships = v => {
   const labels={cargo:'Nákladní lodě',defense:'Obranné lodě',mining:'Těžební lodě'};
   let h=`<div class="hd"><div><h1>Lodě</h1><div class="sub">FLOTILA · SLOTY · MODULY</div></div><span class="tag">17 MK · 3 ROLE</span></div>`;
   for(const role of ['cargo','defense','mining']){
     const list=S.ships.filter(s=>s.role===role&&!isCapital(s));h+=`<div class="sec">${labels[role]} · ${list.length}</div>`;
     for(const s of list){const st=stats(s),slots=shipConfig(s).slots;
-      h+=`<div class="card"><div class="row sp"><div><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${isCapital(s)?'MATEŘSKÁ · VŠECHNY ROLE':shipConfig(s).roleName}</span></div>
-        ${isCapital(s)?'<div class="sub" style="margin-top:5px">Jedna loď pro přepravu na zakázky, obranný doprovod i těžbu. Každý úkol ji dočasně přepne do příslušné role.</div>':''}
+      h+=`<div class="card${foldCls(s)}"><div class="row sp"><div><div class="big shipbig">${foldBtn(s)}${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${isCapital(s)?'MATEŘSKÁ · VŠECHNY ROLE':shipConfig(s).roleName}</span></div>
+        <div class="ship-body">${isCapital(s)?'<div class="sub" style="margin-top:5px">Jedna loď pro přepravu na zakázky, obranný doprovod i těžbu. Každý úkol ji dočasně přepne do příslušné role.</div>':''}
         <div class="sub" style="margin-top:6px">${isCapital(s)?`PŘEPRAVA ${short(stats(s,'cargo').cap)} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${short(stats(s,'mining').cap)} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}`:role==='cargo'?`NÁKLAD ${short(st.cap)} kg · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:role==='defense'?`ÚTOK ${st.atk.toFixed(0)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:`NÁKLAD ${short(st.cap)} kg · LASER ×${st.mine.toFixed(1)}`}</div>
         ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
         ${appearanceHtml(s)}
-        <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div>`;
+        <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div></div>`;
     }
   }
   const mothers=S.ships.filter(isCapital);
   h+=`<div class="sec">Mateřské lodě · ${mothers.length}</div>`;
   if(!mothers.length) h+=`<div class="empty">Zatím nemáš mateřskou loď.</div>`;
   for(const s of mothers){const st=stats(s),slots=shipConfig(s).slots;
-    h+=`<div class="card capital-card"><div class="row sp"><div><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${s.m?(s.m.escortOf?'OBRANNÝ DOPROVOD':'NA ZAKÁZCE'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax}</div></div><span class="tag">MATEŘSKÁ LOĎ</span></div>
-      <div class="sub" style="margin-top:7px">Jedna loď pro zakázky, obranný doprovod i ruční a automatickou těžbu.</div>
+    h+=`<div class="card capital-card${foldCls(s)}"><div class="row sp"><div><div class="big shipbig">${foldBtn(s)}${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${s.m?(s.m.escortOf?'OBRANNÝ DOPROVOD':'NA ZAKÁZCE'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax}</div></div><span class="tag">MATEŘSKÁ LOĎ</span></div>
+      <div class="ship-body"><div class="sub" style="margin-top:7px">Jedna loď pro zakázky, obranný doprovod i ruční a automatickou těžbu.</div>
       <div class="sub" style="margin-top:6px">PŘEPRAVA ${short(stats(s,'cargo').cap)} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${short(stats(s,'mining').cap)} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}</div>
       ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
       ${appearanceHtml(s)}
-      <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div>`;
+      <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div></div>`;
   }
   v.innerHTML=h;
 };
@@ -883,6 +885,7 @@ const ACT = {
   mainMenu: () => showMainMenu(),
   tab: d => { ui[d.k] = d.v; render(); },
   fleet: d => { ui.fleet = +d.id; render(); },
+  shipFold: d => { ui.shipCol = ui.shipCol || {}; ui.shipCol[d.id] = !ui.shipCol[d.id]; render(); },
   close: () => closeModal(),
   creativeQty: d => { creativeQty = +d.n; document.querySelectorAll('[data-act=creativeQty]').forEach(b => b.className = 'btn sm ' + (+b.dataset.n === creativeQty ? 'or' : 'ghost')); },
   creativeMoney: d => { if (!S) return; S.money += +d.n; save(); sfx('sale'); render(); toast('+' + money(+d.n), 'ok'); },
