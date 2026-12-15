@@ -234,11 +234,13 @@ const SHIP_ROLES = {
   defense:{n:'Obranná',slots:['shield','weapon'],spd:.9,cap:.35,hull:1.45,arm:1.55,atk:1.5,fuel:1.15},
   mining:{n:'Těžební',slots:['cargo','weapon'],spd:1.05,cap:.8,hull:.95,arm:1,atk:1.2,fuel:.95}
 };
+// Těžební lodě mají výraznější růst útoku mezi Mk, aby se vyšší třída vyplatila místo nákupu několika levných lodí.
+const MINING_ATTACK = [0,6,9.6,30,42,60,84,114,150,192,240,300,372,456,552,660];
 const SHIPS = SHIP_LEVELS.flatMap(base => Object.entries(SHIP_ROLES).map(([role, cfg]) => ({
   ...base, role, roleName:base.capital?'Mateřská':cfg.n, slots:base.capital?['shield','cargo','weapon']:cfg.slots, n:base.capital?base.n:`${cfg.n} ${base.n}`,
   spd:+(base.spd*cfg.spd).toFixed(2), cap:Math.round(base.cap*cfg.cap),
-  hull:Math.round(base.hull*cfg.hull), arm:Math.round(base.arm*cfg.arm), atk:+(base.atk*cfg.atk).toFixed(1), fuel:+(base.fuel*cfg.fuel).toFixed(2),
-  price:base.mk===1?0:Math.round(base.price*(role==='cargo'?1:role==='defense'?1.1:.95)), tok:base.tok
+  hull:Math.round(base.hull*cfg.hull), arm:Math.round(base.arm*cfg.arm), atk:role==='mining'?(MINING_ATTACK[base.mk]??+(base.atk*cfg.atk).toFixed(1)):+(base.atk*cfg.atk).toFixed(1), fuel:+(base.fuel*cfg.fuel).toFixed(2),
+  price:base.mk===1?0:role==='mining'&&base.mk===3?6500:Math.round(base.price*(role==='cargo'?1:role==='defense'?1.1:.95)), tok:base.tok
 })));
 
 // upgrady lodí: 5 úrovní, každá potřebuje materiály ($ se škáluje podle Mk lodi)
