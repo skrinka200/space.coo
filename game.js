@@ -37,7 +37,7 @@ const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 
 /* ---------------- stav ---------------- */
-let S, ui = {screen: 'map', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, shipRole:'cargo', ready: false,
+let S, ui = {screen: 'map', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, shipRole:'cargo', inventoryFilter:'all', ready: false,
   battleTarget:'scouts',battleShips:[],battleRoles:{},battleAmmoCannon:0,battleAmmoDrill:0};
 let menuIdleTimer=null,menuStarFrame=0,menuStars=[],menuStarW=0,menuStarH=0,menuStarTime=0;
 
@@ -91,7 +91,7 @@ function newShip(mk, id, role='cargo') {
   s.hp = stats(s).hullMax; s.shieldHp=stats(s).shieldMax; return s;
 }
 function newState() {
-  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, ships: [], orders: [], usedCodes:[], nid: 4,
+  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, favorites:[], ships: [], orders: [], usedCodes:[], nid: 4,
     tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, battles:[], log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}};
   s.ships.push(newShip(1,1,'cargo'),newShip(1,2,'defense'),newShip(1,3,'mining'));
   return s;
@@ -143,6 +143,7 @@ function normalizeState() {
   if(Array.isArray(S.printers)){for(const pr of S.printers)if(pr&&pr.job&&ITEMS[pr.job.item])invAdd(pr.job.item,pr.job.qty);}
   delete S.printers; delete S.pspd;
   S.battles=Array.isArray(S.battles)?S.battles:[];
+  S.favorites=Array.isArray(S.favorites)?S.favorites.filter(id=>ITEMS[id]):[];
   S.usedCodes=Array.isArray(S.usedCodes)?S.usedCodes:[];
   const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
   S.orders.forEach(mig); S.ships.forEach(sh => {
@@ -870,17 +871,20 @@ SCREENS.shop = v => {
 };
 
 SCREENS.inv = v => {
-  const ids = Object.keys(ITEMS); let val = 0, wt = 0;
+  const ids = Object.keys(ITEMS), favorites=new Set(S.favorites||[]), types=[...new Set(ids.map(k=>ITEMS[k].t))]; let val = 0, wt = 0;
   for (const k of ids) { val += inv(k) * ITEMS[k].v; wt += inv(k) * ITEMS[k].w; }
-  let h = `<div class="hd"><div><h1>Sklad</h1><div class="sub">HODNOTA ${money(val)} · ${kg(wt)}</div></div><span class="tag">${ids.filter(k => inv(k)).length}/${ids.length}</span></div><div class="grid">`;
-  let lastI = '';
-  for (const k of ids) {
-    const it = ITEMS[k], n = inv(k);
-    if (it.t !== lastI) { lastI = it.t; h += `<div class="sec" style="grid-column:1/-1">${it.t}</div>`; }
-    h += `<div class="cell ${n ? '' : 'zero'}"><div class="row">${icon(k, true)}<div class="grow"><div class="nm">${it.n.toUpperCase()}</div><div class="mut" style="font-size:9px">${it.t} · ${it.w} kg</div></div></div>
-      <div class="row sp"><div class="ct">${short(n)}</div><div class="mut" style="font-size:10px">${it.v ? money(sellPrice(k)) + '/ks' : '—'}</div></div>
-      ${n && it.v ? `<div class="btns"><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="1">Prodat 1</button><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="${n}">Vše</button></div>` : ''}</div>`;
-  }
+  const filter=ui.inventoryFilter||'all', shown=ids.filter(k=>filter==='all'||(filter==='favorites'?favorites.has(k):ITEMS[k].t===filter));
+  let h = `<div class="hd"><div><h1>Sklad</h1><div class="sub">HODNOTA ${money(val)} · ${kg(wt)}</div></div><span class="tag">${ids.filter(k => inv(k)).length}/${ids.length}</span></div>`;
+  const invFilters=[['all','Vše'],['favorites','★ Oblíbené'],...types.map(t=>[t,t])];
+  h+=`<div class="inventory-filters">${invFilters.map(([k,n])=>{const count=k==='all'?ids.length:k==='favorites'?ids.filter(id=>favorites.has(id)).length:ids.filter(id=>ITEMS[id].t===k).length;return `<button class="chip ${filter===k?'on':''}" data-act="inventoryFilter" data-v="${k}">${n} · ${count}</button>`}).join('')}</div>`;
+  const card=k=>{const it=ITEMS[k],n=inv(k),fav=favorites.has(k);return `<div class="cell inventory-cell ${n?'':'zero'}"><button class="item-fav ${fav?'on':''}" data-act="favoriteItem" data-id="${k}" aria-label="${fav?'Odebrat z oblíbených':'Přidat do oblíbených'}" title="${fav?'Oblíbená položka':'Přidat do oblíbených'}">★</button><div class="row">${icon(k,true)}<div class="grow"><div class="nm">${it.n.toUpperCase()}</div><div class="mut" style="font-size:9px">${it.t} · ${it.w} kg</div></div></div>
+      <div class="row sp"><div class="ct">${short(n)}</div><div class="mut" style="font-size:10px">${it.v?money(sellPrice(k))+'/ks':'—'}</div></div>
+      ${n&&it.v?`<div class="btns"><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="1">Prodat 1</button><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="${n}">Vše</button></div>`:''}</div>`};
+  const favShown=shown.filter(k=>favorites.has(k)).sort((a,b)=>S.favorites.indexOf(a)-S.favorites.indexOf(b)),regular=shown.filter(k=>!favorites.has(k));
+  h+='<div class="grid">';
+  if(favShown.length)h+=`<div class="sec inventory-section" style="grid-column:1/-1">★ Oblíbené</div>${favShown.map(card).join('')}`;
+  for(const type of types){const group=regular.filter(k=>ITEMS[k].t===type);if(group.length)h+=`<div class="sec inventory-section" style="grid-column:1/-1">${type}</div>${group.map(card).join('')}`;}
+  if(!shown.length)h+=`<div class="empty inventory-empty">${filter==='favorites'?'Zatím nemáš žádné oblíbené položky. Označ je hvězdičkou.':'V této kategorii zatím nic není.'}</div>`;
   h += `</div><div class="sec">Statistiky</div><div class="log"><div>Doručeno zakázek: <b>${S.stats.delivered}</b></div><div>Vyděláno z objednávek: <b>${money(S.stats.earned)}</b></div><div>Sestřelených nepřátel: <b>${S.stats.kills}</b></div><div>Vytěženo jednotek: <b>${S.stats.mined}</b></div></div>
     <div class="btns" style="margin-top:14px"><button class="btn sm ghost" data-act="reset">Smazat postup</button></div>
     <div class="sub" style="margin-top:10px">SPACE.CO · hra se ukládá automaticky v telefonu</div>`;
@@ -912,6 +916,8 @@ const ACT = {
   orderGo: d => orderModal(+d.id),
   dispatch: d => dispatch(+d.o, +d.s, $$('#modal [data-escort]:checked').map(x=>+x.value)),
   wcat: d => { ui.wcat = d.v || null; render(); },
+  inventoryFilter: d => { ui.inventoryFilter=d.v||'all'; render(); },
+  favoriteItem: d => { const id=d.id;if(!ITEMS[id])return;S.favorites=S.favorites||[];if(S.favorites.includes(id))S.favorites=S.favorites.filter(x=>x!==id);else S.favorites.push(id);save();render(); },
   craftOrderItem: d => craftOrderItem(+d.o, d.id, +d.n),
   repair: d => { const s = S.ships.find(x => x.id === +d.id); if(!s||s.battleId)return; const st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
     if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },

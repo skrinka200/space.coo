@@ -372,6 +372,7 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 .fleet-dot.battle-dot{background:#ff5146;box-shadow:0 0 7px rgba(255,81,70,.7)}
 .fleet-ship .tag.battle-dot{color:#ff786d;border-color:rgba(255,81,70,.65)}
 .fleet-title{align-items:center;margin-top:8px}.fleet-title .sec{margin:8px 0}.fleet-filters{display:flex;gap:6px;overflow-x:auto;margin:2px 0 10px;padding-bottom:5px;-webkit-overflow-scrolling:touch}.fleet-filters .chip{white-space:nowrap;flex:none}.fleet-group-title{margin:13px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.inventory-filters{display:flex;gap:6px;overflow-x:auto;margin:2px 0 10px;padding-bottom:5px;-webkit-overflow-scrolling:touch}.inventory-filters .chip{white-space:nowrap;flex:none}.inventory-cell{position:relative;padding-top:30px}.item-fav{position:absolute;top:5px;right:6px;min-width:26px;height:24px;padding:0 5px;border:1px solid var(--line2);background:var(--panel2);color:var(--dim);font-size:16px;line-height:1;cursor:pointer}.item-fav.on{color:var(--or);border-color:var(--or);background:rgba(var(--or-rgb),.12)}.inventory-section{margin:8px 0 0}.inventory-empty{grid-column:1/-1}
 
 .shipfold{background:none;border:1px solid var(--line);color:var(--or);width:26px;height:26px;padding:0;margin-right:6px;font-size:14px;line-height:1;cursor:pointer;flex:none}
 .card.collapsed .ship-body,.card.collapsed .row.sp .sub,.card.collapsed .row.sp>.tag{display:none}
