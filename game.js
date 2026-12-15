@@ -210,6 +210,27 @@ function shipSellBlock(s) {
 }
 function shipConfig(s, role=s.role) { const universal=SHIPS.some(b=>b.mk===s.mk&&b.capital); return SHIPS.find(b=>b.mk===s.mk && b.role===(universal?role:(s.role||'cargo'))) || SHIPS.find(b=>b.mk===s.mk && b.role==='cargo') || SHIPS[0]; }
 const isCapital = s => SHIPS.some(b=>b.mk===s.mk&&b.capital);
+function mergeReadyShips(mk,role){return S.ships.filter(s=>s.mk===mk&&s.role===role&&!isCapital(s)&&!s.m&&!s.auto&&!s.battleId).sort((a,b)=>a.id-b.id);}
+function mergePrompt(mk,role){
+  if(mk<1||mk>=15||!['cargo','defense','mining'].includes(role))return;
+  const ready=mergeReadyShips(mk,role);if(ready.length<3)return toast('Na sloučení potřebuješ tři stejné lodě v hangáru.','bad');
+  const from=shipConfig({mk,role}),to=shipConfig({mk:mk+1,role});
+  openModal(`<div class="row sp"><div><h1>Mergeship</h1><div class="sub">POTVRĎ SLOUČENÍ</div></div><button class="btn sm ghost" data-act="close">✕</button></div><div class="card merge-preview"><div class="merge-ship">${shipIc({mk,role},1)}<b>3 × Mk${mk} ${from.roleName}</b></div><div class="merge-arrow">↓</div><div class="merge-ship"><span class="ic art ship">${SPACECO_ART.shipArt(mk+1,SPACECO_THEME.accent,role)}</span><b>1 × Mk${mk+1} ${to.roleName}</b></div></div><div class="sub merge-note">Nejlepší vylepšení a moduly zůstanou na nové lodi. Ostatní moduly se vrátí do skladu. Poškození lodí se přenese jako průměr.</div><button class="btn or merge-confirm" data-act="mergeConfirm" data-mk="${mk}" data-role="${role}">Sloučit 3 lodě</button>`);
+}
+function mergeShips(mk,role){
+  const ready=mergeReadyShips(mk,role);if(mk<1||mk>=15||ready.length<3)return toast('Na sloučení potřebuješ tři stejné lodě v hangáru.','bad');
+  const consumed=ready.slice(0,3),target=consumed[0],slotNames=shipConfig(target).slots,modules={shield:null,cargo:null,weapon:null};
+  for(const slot of slotNames){const installed=consumed.map(s=>s.modules?.[slot]).filter(Boolean);modules[slot]=installed.sort((a,b)=>(MODULES[b]?.level||0)-(MODULES[a]?.level||0))[0]||null;}
+  const keepCounts=new Map();for(const id of Object.values(modules))if(id)keepCounts.set(id,(keepCounts.get(id)||0)+1);
+  for(const s of consumed)for(const id of Object.values(s.modules||{}))if(id){const left=keepCounts.get(id)||0;if(left)keepCounts.set(id,left-1);else invAdd(id,1);}
+  const hullRatio=consumed.reduce((n,s)=>n+clamp(s.hp/Math.max(1,stats(s).hullMax),0,1),0)/3;
+  const shieldRatio=consumed.reduce((n,s)=>{const max=stats(s).shieldMax;return n+(max?clamp((s.shieldHp||0)/max,0,1):1);},0)/3;
+  target.mk=mk+1;target.modules=modules;target.up=Object.assign({},target.up);
+  for(const key of Object.keys(target.up))target.up[key]=Math.max(...consumed.map(s=>s.up?.[key]||0));
+  const next=stats(target);target.hp=Math.round(next.hullMax*hullRatio);target.shieldHp=Math.round(next.shieldMax*shieldRatio);
+  const used=new Set(consumed.map(s=>s.id));S.ships=S.ships.filter(s=>!used.has(s.id));S.ships.push(target);
+  ui.fleet=target.id;save();sfx('upgrade');closeModal();render();toast(`Sloučeno: 3 lodě Mk${mk} → 1 loď Mk${mk+1}`,'ok');
+}
 const contractReward = o => Math.round(o.reward * (1 + .10 * (S?.tech?.contracts || 0)));
 const shipName = s => isCapital(s) ? `${shipConfig(s).n.toUpperCase()} #${s.id}` : `Mk${s.mk} ${shipConfig(s).n.toUpperCase()} #${s.id}`;
 const inv = id => S.inv[id] || 0;
@@ -755,7 +776,21 @@ const foldBtn = s => { const c = !(ui.shipOpen && ui.shipOpen[s.id]); return `<b
 const foldCls = s => ui.shipOpen && ui.shipOpen[s.id] ? '' : ' collapsed';
 SCREENS.ships = v => {
   const labels={cargo:'Nákladní lodě',defense:'Obranné lodě',mining:'Těžební lodě'};
-  let h=`<div class="hd"><div><h1>Lodě</h1><div class="sub">FLOTILA · SLOTY · MODULY</div></div><span class="tag">17 MK · 3 ROLE</span></div>`;
+  let h=`<div class="hd"><div><h1>Lodě</h1><div class="sub">FLOTILA · SLOTY · MODULY</div></div><span class="tag">17 MK · 3 ROLE</span></div>
+    <div class="tabs ship-pages"><button class="${(ui.shipsPage||'fleet')==='fleet'?'on':''}" data-act="tab" data-k="shipsPage" data-v="fleet">Moje lodě</button><button class="${ui.shipsPage==='merge'?'on':''}" data-act="tab" data-k="shipsPage" data-v="merge">Mergeship</button></div>`;
+  if(ui.shipsPage==='merge'){
+    h+=`<div class="card merge-info"><div class="big">Tři stejné lodě → jedna loď o Mk výš</div><div class="sub">Sloučení vyžaduje tři stejné lodě stejné role a Mk v hangáru. Nejlepší vylepšení a moduly zůstanou na nové lodi, ostatní moduly se vrátí do skladu. Lodě na cestě, při těžbě nebo v bitvě nelze použít.</div></div>`;
+    let any=false;
+    for(const role of ['cargo','defense','mining']){
+      const mks=[...new Set(S.ships.filter(s=>s.role===role&&!isCapital(s)&&s.mk<15).map(s=>s.mk))].sort((a,b)=>a-b);
+      if(!mks.length)continue;any=true;h+=`<div class="sec">${labels[role]}</div>`;
+      for(const mk of mks){const owned=S.ships.filter(s=>s.mk===mk&&s.role===role&&!isCapital(s)),ready=mergeReadyShips(mk,role).length,target=shipConfig({mk:mk+1,role});
+        h+=`<div class="card merge-row"><div class="row sp"><div><div class="big">3 × Mk${mk} ${shipConfig({mk,role}).roleName}</div><div class="sub">Máš ${owned.length} · připraveno v hangáru ${ready}/3</div></div><span class="merge-arrow">→</span><div class="merge-target"><b>Mk${mk+1}</b><div class="sub">${target.roleName}</div></div></div><button class="btn ${ready>=3?'or':'ghost'} merge-open" data-act="mergePrompt" data-mk="${mk}" data-role="${role}" ${ready>=3?'':'disabled'}>${ready>=3?`Sloučit 3 lodě na Mk${mk+1}`:'Potřebuješ 3 dostupné lodě'}</button></div>`;
+      }
+    }
+    if(!any)h+=`<div class="empty">Nemáš lodě, které lze sloučit. Sloučení je dostupné pro tři stejné lodě Mk1–Mk14.</div>`;
+    v.innerHTML=h;return;
+  }
   for(const role of ['cargo','defense','mining']){
     const list=S.ships.filter(s=>s.role===role&&!isCapital(s));h+=`<div class="sec">${labels[role]} · ${list.length}</div>`;
     for(const s of list){const st=stats(s),slots=shipConfig(s).slots;
@@ -898,6 +933,8 @@ const ACT = {
   tab: d => { ui[d.k] = d.v; render(); },
   fleet: d => { ui.fleet = +d.id; render(); },
   shipFold: d => { ui.shipOpen = ui.shipOpen || {}; ui.shipOpen[d.id] = !ui.shipOpen[d.id]; render(); },
+  mergePrompt: d => mergePrompt(+d.mk,d.role),
+  mergeConfirm: d => mergeShips(+d.mk,d.role),
   fleetFilter: d => { ui.fleetFilter=d.v||'all'; render(); },
   close: () => closeModal(),
   creativeQty: d => { creativeQty = +d.n; document.querySelectorAll('[data-act=creativeQty]').forEach(b => b.className = 'btn sm ' + (+b.dataset.n === creativeQty ? 'or' : 'ghost')); },
