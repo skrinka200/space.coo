@@ -128,6 +128,8 @@ const Mining = (() => {
     if(d.capital && d.cargoMod){const count=Math.min(5,1+Math.ceil(d.cargoMod/2));ctx.save();ctx.fillStyle='#17120d';ctx.strokeStyle='#ffb347';ctx.lineWidth=2;for(const side of [-1,1])for(let i=0;i<count;i++){const x=-d.L*.54+i*d.L*.17,y=side*d.W*.48;ctx.fillRect(x-d.L*.055,y-d.W*.09,d.L*.11,d.W*.18);ctx.strokeRect(x-d.L*.055,y-d.W*.09,d.L*.11,d.W*.18);ctx.beginPath();ctx.moveTo(x-d.L*.04,y);ctx.lineTo(x+d.L*.04,y);ctx.stroke();}ctx.restore();}
     // Kokpit; zbraňový modul se projeví pěti výstřely, bez viditelných hlavní na trupu.
     ctx.fillStyle = paint; ctx.fillRect(d.L * .2, -d.W * .16, d.L * .28, d.W * .32);
+    // Stejná silueta Mk7 pro běžné lodě; označení na trupu ukazuje skutečný Mk hráčovy lodi.
+    if(!d.capital && d.displayMk){ctx.save();ctx.fillStyle='#fff';ctx.font=`bold ${Math.max(3.2,d.k*3.1)}px ui-monospace,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('MK'+d.displayMk,-d.L*.18,0);ctx.restore();}
     if(!d.capital) for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = paint; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
   }
 
@@ -169,7 +171,7 @@ const Mining = (() => {
     playSfx('start');
     $('#mShip').textContent = name;
     resize();
-    sd = dims(stats.mk, stats.capital); twin = (stats.weaponMod || 0) > 0;
+    sd = dims(stats.capital ? stats.mk : 7, stats.capital); sd.displayMk=stats.mk; twin = (stats.weaponMod || 0) > 0;
     sd.lasers = twin ? (sd.capital ? 5 : 2) : 1;
     sd.weaponMod=stats.weaponMod||0;sd.shieldMod=stats.shieldMod||0;sd.cargoMod=stats.cargoMod||0;
     sd.color=stats.appearance?.color;
