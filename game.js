@@ -611,8 +611,13 @@ SCREENS.map = v => {
   if(S.battles?.length) h+=`<div class="sec">Vojenské výpravy · ${S.battles.length}</div>${S.battles.map(b=>{const target=BATTLE_TARGETS.find(x=>x.id===b.target),end=b.phase==='outbound'?b.arrival:b.phase==='combat'?b.combatEnd:b.returnEnd,start=b.phase==='outbound'?b.t0:b.phase==='combat'?b.arrival:b.returnStarted||b.combatEnd,label=b.phase==='outbound'?'Let k cíli':b.phase==='combat'?'Probíhá boj':'Návrat domů',n=(b.ships||[]).length;return `<div class="card battle-active"><div class="row sp"><div><b>${target?.n||'Nepřátelský cíl'}</b><div class="sub">${label} · ${n} lodí</div></div><span class="tag r">${b.phase==='combat'?'BOJ':'VÝPRAVA'}</span></div><div class="bar"><i data-pr="${start},${end}"></i></div><div class="mut fleet-timer">${b.phase==='combat'?'Konec boje za':'Další fáze za'} <span class="mono" data-cd="${end}"></span></div>${b.result?`<div class="sub battle-result">${b.result.won?'Vítězství':'Ústup'} · ukořistěno ${b.result.captured?.length||0} lodí · návrat za <span class="mono" data-cd="${b.returnEnd}"></span></div>`:''}</div>`}).join('')}`;
   h += `<div class="fleet-counts"><div class="card"><b>${missions}</b><span>na zakázce</span></div><div class="card"><b>${escorts}</b><span>v doprovodu</span></div><div class="card"><b>${miners}</b><span>automaticky těží</span></div><div class="card"><b>${idle}</b><span>v hangáru</span></div></div>
     <div class="sec">Poslední události</div><div class="log">${S.log.slice(0, 6).map(l => `<div>${l.x}</div>`).join('') || '<div class="mut">Žádné záznamy.</div>'}</div>
-    <div class="sec">Lodě · stav a opravy · ${S.ships.length}</div>`;
-  for (const s of S.ships) {
+    <div class="row sp fleet-title"><div class="sec">Lodě · stav a opravy · ${S.ships.length}</div><span class="tag">SEŘAZENÉ PODLE ROLE</span></div>`;
+  const fleetGroups=[['cargo','Nákladní lodě',S.ships.filter(s=>!isCapital(s)&&s.role==='cargo')],['defense','Obranné lodě',S.ships.filter(s=>!isCapital(s)&&s.role==='defense')],['mining','Těžební lodě',S.ships.filter(s=>!isCapital(s)&&s.role==='mining')],['mother','Mateřské lodě',S.ships.filter(isCapital)]];
+  const fleetFilters=[['all','Vše'],...fleetGroups.map(([k,n])=>[k,n])];
+  h+=`<div class="fleet-filters">${fleetFilters.map(([k,n])=>`<button class="chip ${(ui.fleetFilter||'all')===k?'on':''}" data-act="fleetFilter" data-v="${k}">${n}${k==='all'?` · ${S.ships.length}`:` · ${fleetGroups.find(g=>g[0]===k)[2].length}`}</button>`).join('')}</div>`;
+  for(const [role,label,list] of fleetGroups.filter(([k])=>(ui.fleetFilter||'all')==='all'||ui.fleetFilter===k)){
+  h+=`<div class="sec fleet-group-title">${label} · ${list.length}</div>`;
+  for (const s of list.slice().sort((a,b)=>a.mk-b.mk||a.id-b.id)) {
     let tag='V HANGÁRU',detail='Připravená k vyslání',progress='';
     if(s.m?.escortOf){const leader=S.ships.find(x=>x.id===s.m.escortOf),m=leader?.m;
       tag='OBRANNÝ DOPROVOD';detail=leader?`Chrání loď ${shipName(leader)}${m?` · ${PLANETS[m.p].n} · ${m.outDone?'návrat':'let tam'}`:''}`:'Doprovází konvoj';
@@ -626,7 +631,7 @@ SCREENS.map = v => {
     const stt=stats(s),hpPct=s.hp/stt.hullMax*100,dmg=stt.hullMax-s.hp;
     h+=`<div class="card fleet-ship"><div class="row sp"><div class="grow"><div class="big shipbig">${shipIc(s,1)}<span>${shipName(s)}</span></div><div class="sub">${detail}</div></div><span class="tag ${cls}" style="--ship-color:${color}">${tag}</span></div>${progress}
       <div class="row sp" style="margin-top:6px;font-size:10px;gap:8px"><span class="mut">TRUP</span><div class="bar grow"><i style="width:${hpPct}%;background:${hpPct < 35 ? 'var(--bad)' : 'var(--fg)'}"></i></div><span class="mono">${Math.round(s.hp)}/${stt.hullMax}</span>${dmg > 0 && !s.m && !s.battleId ? `<button class="btn sm or" data-act="repair" data-id="${s.id}">Opravit ${money(Math.ceil(dmg * 1.5))}</button>` : ''}</div></div>`;
-  }
+  }}
   v.innerHTML = h;
 };
 
@@ -889,6 +894,7 @@ const ACT = {
   tab: d => { ui[d.k] = d.v; render(); },
   fleet: d => { ui.fleet = +d.id; render(); },
   shipFold: d => { ui.shipOpen = ui.shipOpen || {}; ui.shipOpen[d.id] = !ui.shipOpen[d.id]; render(); },
+  fleetFilter: d => { ui.fleetFilter=d.v||'all'; render(); },
   close: () => closeModal(),
   creativeQty: d => { creativeQty = +d.n; document.querySelectorAll('[data-act=creativeQty]').forEach(b => b.className = 'btn sm ' + (+b.dataset.n === creativeQty ? 'or' : 'ghost')); },
   creativeMoney: d => { if (!S) return; S.money += +d.n; save(); sfx('sale'); render(); toast('+' + money(+d.n), 'ok'); },

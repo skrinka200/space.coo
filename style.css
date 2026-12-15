@@ -371,6 +371,7 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 .battle-active{border-color:rgba(255,83,65,.58);margin:7px 0}.battle-active .bar{margin-top:9px}.battle-result{margin-top:7px;color:var(--fg)}
 .fleet-dot.battle-dot{background:#ff5146;box-shadow:0 0 7px rgba(255,81,70,.7)}
 .fleet-ship .tag.battle-dot{color:#ff786d;border-color:rgba(255,81,70,.65)}
+.fleet-title{align-items:center;margin-top:8px}.fleet-title .sec{margin:8px 0}.fleet-filters{display:flex;gap:6px;overflow-x:auto;margin:2px 0 10px;padding-bottom:5px;-webkit-overflow-scrolling:touch}.fleet-filters .chip{white-space:nowrap;flex:none}.fleet-group-title{margin:13px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--line)}
 
 .shipfold{background:none;border:1px solid var(--line);color:var(--or);width:26px;height:26px;padding:0;margin-right:6px;font-size:14px;line-height:1;cursor:pointer;flex:none}
 .card.collapsed .ship-body,.card.collapsed .row.sp .sub,.card.collapsed .row.sp>.tag{display:none}
