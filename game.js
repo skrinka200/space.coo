@@ -1089,7 +1089,9 @@ const ACT = {
 let creativeQty = 1;
 function showCreative() {
   const types = {}; for (const id of Object.keys(ITEMS)) (types[ITEMS[id].t || 'ostatní'] = types[ITEMS[id].t || 'ostatní'] || []).push(id);
-  const sec = Object.entries(types).map(([t, ids]) => `<div class="sec">${t}</div><div class="grid">${ids.map(id => { const it = ITEMS[id];
+  const chestIds=Object.keys(ITEMS).filter(id=>ITEMS[id].t==='bedna');
+  const chestSec=`<div class="sec">Bedny · přidat do inventáře</div><div class="grid">${chestIds.map(id=>{const it=ITEMS[id];return `<button class="cell" data-act="creativeGive" data-id="${id}" style="text-align:left"><div class="row">${icon(id,1)}<div class="nm grow">${it.n}</div></div><div class="mut" style="font-size:10px">máš <b data-have="${id}">${short(inv(id))}</b></div></button>`;}).join('')}</div>`;
+  const sec = Object.entries(types).filter(([t])=>t!=='bedna').map(([t, ids]) => `<div class="sec">${t}</div><div class="grid">${ids.map(id => { const it = ITEMS[id];
     return `<button class="cell" data-act="creativeGive" data-id="${id}" style="text-align:left"><div class="row">${icon(id, 1)}<div class="nm grow">${it.n}</div></div><div class="mut" style="font-size:10px">máš <b data-have="${id}">${short(inv(id))}</b></div></button>`; }).join('')}</div>`).join('');
   const shipBtn = b => `<button class="cell" data-act="creativeShip" data-mk="${b.mk}" data-role="${b.capital ? 'cargo' : b.role}" style="text-align:left"><div class="row"><div class="ic art ship sm">${SPACECO_ART.shipArt(b.mk, SPACECO_THEME.accent, b.capital ? 'cargo' : b.role)}</div><div class="nm grow">${b.n}</div></div></button>`;
   const shipSec = [['cargo', 'Nákladní lodě'], ['defense', 'Obranné lodě'], ['mining', 'Těžební lodě'], ['capital', 'Mateřské lodě']].map(([r, t]) =>
@@ -1097,7 +1099,7 @@ function showCreative() {
   openModal(`<div class="row sp"><div><h1>Kreativní menu</h1><div class="sub">KLIKNI NA PŘEDMĚT PRO PŘIDÁNÍ</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
     <div class="sec">Peníze</div><div class="btns">${[1000, 10000, 100000, 1000000].map(n => `<button class="btn sm or" data-act="creativeMoney" data-n="${n}">+${money(n)}</button>`).join('')}</div>
     <div class="sec">Tokeny</div><div class="btns">${[1, 10, 100, 1000].map(n => `<button class="btn sm or" data-act="creativeTokens" data-n="${n}">+${n}◈</button>`).join('')}</div>
-    ${shipSec}<div class="sec">Množství předmětů</div><div class="btns" style="margin:10px 0 0">${[1, 10, 100, 1000].map(n => `<button class="btn sm ${creativeQty === n ? 'or' : 'ghost'}" data-act="creativeQty" data-n="${n}">×${n}</button>`).join('')}</div>${sec}`);
+    ${chestSec}${shipSec}<div class="sec">Množství předmětů</div><div class="btns" style="margin:10px 0 0">${[1, 10, 100, 1000].map(n => `<button class="btn sm ${creativeQty === n ? 'or' : 'ghost'}" data-act="creativeQty" data-n="${n}">×${n}</button>`).join('')}</div>${sec}`);
 }
 function redeemSecretCode() {
   const input = $('#secretCode');
