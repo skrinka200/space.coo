@@ -340,3 +340,15 @@ const ROCKS = [
 
 for (const [pid, ids] of Object.entries(PLANETS_WANTS_LATER)) for (const id of ids) if (!PLANETS[pid].wants.includes(id)) PLANETS[pid].wants.push(id);
 Object.assign(QTY, QTY_LATER);
+
+// ---- Bedny (loot boxy): získáš je za zakázky a bitvy, otevíráš je ve Skladu ----
+const CRATES = [
+  {id:'common',    n:'Běžná bedna',        c:'#9aa0a6', money:400,     tok:1,  rolls:2, ship:null,    shipW:0},
+  {id:'uncommon',  n:'Neobvyklá bedna',    c:'#7dff8a', money:1500,    tok:2,  rolls:2, ship:null,    shipW:0},
+  {id:'rare',      n:'Vzácná bedna',       c:'#4d8dff', money:6000,    tok:4,  rolls:2, ship:[1,3],   shipW:6},
+  {id:'superrare', n:'Super vzácná bedna', c:'#22d3ee', money:25000,   tok:8,  rolls:3, ship:[2,5],   shipW:10},
+  {id:'epic',      n:'Epická bedna',       c:'#a45cff', money:100000,  tok:16, rolls:3, ship:[4,8],   shipW:14},
+  {id:'mythic',    n:'Mýtická bedna',      c:'#ff4fa3', money:500000,  tok:35, rolls:4, ship:[7,11],  shipW:18},
+  {id:'legendary', n:'Legendární bedna',   c:'#ffd400', money:2500000, tok:80, rolls:4, ship:[10,15], shipW:24, guaranteedShip:true}
+];
+const CRATE_BY_ID = Object.fromEntries(CRATES.map(c => [c.id, c]));

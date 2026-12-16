@@ -378,3 +378,8 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 
 .shipfold{background:none;border:1px solid var(--line);color:var(--or);width:26px;height:26px;padding:0;margin-right:6px;font-size:14px;line-height:1;cursor:pointer;flex:none}
 .card.collapsed .ship-body,.card.collapsed .row.sp .sub,.card.collapsed .row.sp>.tag{display:none}
+
+.crate-grid{margin-bottom:6px}
+.crate-cell{border-width:2px}
+.crate-ic{display:flex;justify-content:center;margin:2px 0 6px}
+.crate-result .row{padding:4px 0;border-bottom:1px solid var(--line)}

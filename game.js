@@ -92,7 +92,7 @@ function newShip(mk, id, role='cargo') {
   s.hp = stats(s).hullMax; s.shieldHp=stats(s).shieldMax; return s;
 }
 function newState() {
-  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, favorites:[], ships: [], orders: [], usedCodes:[], nid: 4,
+  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, favorites:[], crates: {}, ships: [], orders: [], usedCodes:[], nid: 4,
     tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, battles:[], log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}};
   s.ships.push(newShip(1,1,'cargo'),newShip(1,2,'defense'),newShip(1,3,'mining'));
   return s;
@@ -144,6 +144,7 @@ function normalizeState() {
   if(Array.isArray(S.printers)){for(const pr of S.printers)if(pr&&pr.job&&ITEMS[pr.job.item])invAdd(pr.job.item,pr.job.qty);}
   delete S.printers; delete S.pspd;
   S.battles=Array.isArray(S.battles)?S.battles:[];
+  { const cr={}; if(S.crates&&typeof S.crates==='object')for(const c of CRATES){const n=Math.floor(+S.crates[c.id]);if(n>0)cr[c.id]=n;} S.crates=cr; }
   S.favorites=Array.isArray(S.favorites)?S.favorites.filter(id=>ITEMS[id]):[];
   S.usedCodes=Array.isArray(S.usedCodes)?S.usedCodes:[];
   const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
@@ -242,6 +243,60 @@ const weightOf = (id, n) => ITEMS[id].w * n;
 const itemsWeight = its => its.reduce((a, x) => a + weightOf(x.item, x.qty), 0);
 const itemsHave = its => its.every(x => inv(x.item) >= x.qty);
 const itemsText = its => its.map(x => `${x.qty}× ${ITEMS[x.item].n}`).join(', ');
+/* ---------------- bedny ---------------- */
+const crateCount = () => CRATES.reduce((a, c) => a + ((S.crates && S.crates[c.id]) | 0), 0);
+function rollCrateTier(level) {
+  const base = [55, 26, 12, 5, 1.6, .35, .05], f = 1 + clamp(level, 0, 6) * .25;
+  const w = base.map((b, i) => b * Math.pow(f, i)); let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return CRATES[i]; }
+  return CRATES[0];
+}
+function giveCrate(tier, n = 1) { S.crates = S.crates || {}; S.crates[tier.id] = (S.crates[tier.id] | 0) + n; }
+/* chance = šance na drop, level = čím vyšší, tím lepší bedny; vrací název bedny nebo '' */
+function dropCrate(chance, level) {
+  if (Math.random() >= chance) return '';
+  const t = rollCrateTier(level); giveCrate(t); toast('Získána: ' + t.n, 'ok'); return t.n;
+}
+function openOneCrate(c, out) {
+  const i = CRATES.indexOf(c), isMat = id => ITEMS[id].t === 'ruda' || ITEMS[id].t === 'materiál';
+  const pool = Object.keys(ITEMS).filter(id => ITEMS[id].v > 0);
+  const pick = (mat, budget) => {
+    const ok = pool.filter(id => isMat(id) === mat && ITEMS[id].v <= budget); if (!ok.length) return;
+    const id = ok[Math.floor(Math.random() * ok.length)], q = clamp(Math.floor(budget / ITEMS[id].v), 1, mat ? 80 : 25);
+    out.items[id] = (out.items[id] || 0) + q; invAdd(id, q);
+  };
+  for (let r = 0; r < c.rolls; r++) {
+    const ship = c.ship && ((c.guaranteedShip && r === 0 && !out.ships.length) || Math.random() * 100 < c.shipW);
+    if (ship) {
+      const mk = c.ship[0] + Math.floor(Math.random() * (c.ship[1] - c.ship[0] + 1)), role = ['cargo', 'defense', 'mining'][Math.floor(Math.random() * 3)];
+      const sh = newShip(mk, S.nid++, role); S.ships.push(sh); out.ships.push(shipName(sh)); continue;
+    }
+    const k = Math.random() * 100;
+    if (k < 28) { const m = Math.round(c.money * rnd(.5, 1.5)); S.money += m; out.money += m; }
+    else if (k < 42) { const t = Math.max(1, Math.round(c.tok * rnd(.7, 1.4))); S.tokens += t; out.tokens += t; }
+    else if (k < 72) pick(true, c.money * rnd(.35, .9));
+    else pick(false, c.money * rnd(.35, .9));
+  }
+}
+function openCrates(id, n) {
+  const c = CRATE_BY_ID[id], have = (S.crates && S.crates[id]) | 0; if (!c || !have) return;
+  n = Math.min(n === 'all' ? have : Math.max(1, +n || 1), have);
+  const out = {money: 0, tokens: 0, items: {}, ships: []};
+  for (let i = 0; i < n; i++) openOneCrate(c, out);
+  S.crates[id] = have - n; if (!S.crates[id]) delete S.crates[id];
+  sfx('complete'); log(`Otevřeno: <b>${n}× ${c.n}</b>`); save();
+  const rows = [];
+  if (out.money) rows.push(`<div class="row sp"><span>Peníze</span><b class="or">+${money(out.money)}</b></div>`);
+  if (out.tokens) rows.push(`<div class="row sp"><span>Tokeny</span><b class="or">+${out.tokens} ◈</b></div>`);
+  for (const [k, q] of Object.entries(out.items)) rows.push(`<div class="row sp"><span style="color:${ITEMS[k].c}">${ITEMS[k].n}</span><b>×${short(q)}</b></div>`);
+  for (const nm of out.ships) rows.push(`<div class="row sp"><span>🚀 Loď</span><b class="or">${nm}</b></div>`);
+  openModal(`<div class="row sp"><div><h1 style="color:${c.c}">${c.n}</h1><div class="sub">OTEVŘENO ${n}×</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
+    <div class="card crate-result" style="border-color:${c.c}"><div class="log" style="display:grid;gap:6px">${rows.join('') || '<div class="mut">Prázdná bedna.</div>'}</div></div>
+    <div class="btns" style="margin-top:10px"><button class="btn or" data-act="close">Super</button></div>`);
+  render();
+}
+const crateSvg = c => `<svg class="crate-svg" viewBox="0 0 32 32" width="40" height="40" aria-hidden="true" style="filter:drop-shadow(0 0 ${2 + CRATES.indexOf(c)}px ${c.c})"><path d="M4 10 16 4l12 6-12 6z" fill="${c.c}" fill-opacity=".45" stroke="${c.c}" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 10v13l12 6V16z" fill="${c.c}" fill-opacity=".15" stroke="${c.c}" stroke-width="1.5" stroke-linejoin="round"/><path d="M28 10v13l-12 6V16z" fill="${c.c}" fill-opacity=".28" stroke="${c.c}" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 7l12 6M16 16v13" stroke="${c.c}" stroke-width="1.2" fill="none"/></svg>`;
+
 function log(t) { S.log.unshift({t: Date.now(), x: t}); if (S.log.length > 30) S.log.length = 30; }
 
 const travelMs = (p, st) => p.r * 18 / st.spd * 1000;
@@ -322,7 +377,9 @@ function resolveBattle(battle,now=Date.now()){
       if(Math.random()<enemy.capture){const s=newShip(group.mk,S.nid++,group.role),st=stats(s);s.hp=Math.max(1,Math.floor(st.hullMax*rnd(.12,.38)));s.shieldHp=0;s.battleId=battle.id;S.ships.push(s);battle.ships.push({id:s.id,role:group.role});captured.push(shipName(s));}
       else escaped.push(shipConfig({mk:group.mk,role:group.role}).n);
     }
-    sfx('combatWin');log(`Vítězství nad <b>${enemy.n}</b>: +${money(enemy.reward)}, ukořistěno ${captured.length} lodí.`);
+    sfx('combatWin');
+    const bi=BATTLE_TARGETS.indexOf(enemy),bc=[];for(let i=0,n=1+(bi>=2?1:0)+(bi>=4?1:0);i<n;i++){const t=rollCrateTier(bi*1.2);giveCrate(t);bc.push(t.n);}
+    log(`Vítězství nad <b>${enemy.n}</b>: +${money(enemy.reward)}, ukořistěno ${captured.length} lodí, bedny: ${bc.join(', ')}.`);toast('Získáno beden: '+bc.length,'ok');
   }else{sfx('combatFail');log(`Výprava proti <b>${enemy.n}</b> prohrála; flotila ustupuje s poškozenými trupy.`);}
   battle.phase='returning';battle.returnStarted=now;battle.returnEnd=now+battle.travel;
   battle.result={won,rounds,usedCannon:battle.ammoCannon-c,usedDrill:battle.ammoDrill-d,remainingCannon:c,remainingDrill:d,captured,escaped,reward:won?enemy.reward:0};
@@ -471,7 +528,7 @@ function tickShips() {
       m.outDone = true; ch = true; let lost = false;
       if (m.encOut) {
         const r = convoyCombat(s,m,st,m.encOut);
-        if (r.win) { sfx('combatWin'); s.hp = Math.max(1, Math.round(r.hpLeft)); S.money += m.encOut.bounty; S.stats.kills++;
+        if (r.win) { sfx('combatWin'); s.hp = Math.max(1, Math.round(r.hpLeft)); S.money += m.encOut.bounty; S.stats.kills++; dropCrate(.12, p.d);
           log(`<b>${shipName(s)}</b> porazila: ${m.encOut.n} (+${money(m.encOut.bounty)})`); toast(`Souboj vyhrán: ${m.encOut.n} +${money(m.encOut.bounty)}`, 'ok'); }
         else { sfx('combatFail'); s.hp = Math.max(1, Math.ceil(st.hullMax * .1)); lost = true;
           log(`<b>${shipName(s)}</b> prohrála souboj (${m.encOut.n}) – náklad ztracen`); toast(`${shipName(s)}: napadena! Náklad ztracen`, 'bad'); }
@@ -481,13 +538,14 @@ function tickShips() {
         S.money += m.reward; S.tokens += m.tok; S.stats.delivered++; S.stats.earned += m.reward;
         log(`<b>${p.n}</b>: doručeno ${itemsText(m.items)} → +${money(m.reward)}${m.tok ? ' +' + m.tok + '◈' : ''}`);
         toast(`${p.n}: +${money(m.reward)}${m.tok ? ' +' + m.tok + ' ◈' : ''}`, 'ok');
+        const cr = dropCrate(m.hazardous ? 1 : .3 + .05 * p.d, p.d + (m.hazardous ? 3 : 0)); if (cr) log(`Zakázka přinesla: <b>${cr}</b>`);
       }
     }
     if (m.outDone && now >= m.tBack) {
       ch = true;
       if (m.encBack) {
         const r = convoyCombat(s,m,st,m.encBack);
-        if (r.win) { s.hp = Math.max(1, Math.round(r.hpLeft)); S.money += m.encBack.bounty; S.stats.kills++;
+        if (r.win) { s.hp = Math.max(1, Math.round(r.hpLeft)); S.money += m.encBack.bounty; S.stats.kills++; dropCrate(.12, p.d);
           log(`<b>${shipName(s)}</b> cestou zpět porazila: ${m.encBack.n} (+${money(m.encBack.bounty)})`); }
         else { s.hp = Math.max(1, Math.ceil(st.hullMax * .1)); log(`<b>${shipName(s)}</b> byla cestou zpět těžce poškozena`); }
       }
@@ -948,6 +1006,8 @@ SCREENS.inv = v => {
   for (const k of ids) { val += inv(k) * ITEMS[k].v; wt += inv(k) * ITEMS[k].w; }
   const filter=ui.inventoryFilter||'all', shown=ids.filter(k=>filter==='all'||(filter==='favorites'?favorites.has(k):ITEMS[k].t===filter));
   let h = `<div class="hd"><div><h1>Sklad</h1><div class="sub">HODNOTA ${money(val)} · ${kg(wt)}</div></div><span class="tag">${ids.filter(k => inv(k)).length}/${ids.length}</span></div>`;
+  const crateOwned=CRATES.filter(c=>(S.crates[c.id]|0)>0);
+  h+=`<div class="sec">Bedny · ${crateCount()}</div>`+(crateOwned.length?`<div class="grid crate-grid">${crateOwned.map(c=>{const n=S.crates[c.id];return `<div class="cell inventory-cell crate-cell" style="border-color:${c.c}"><div class="crate-ic">${crateSvg(c)}</div><div class="big" style="color:${c.c};font-size:11px">${c.n.toUpperCase()}</div><div class="row sp"><div class="ct">${n}×</div></div><div class="btns"><button class="btn sm or" data-act="openCrate" data-id="${c.id}" data-n="1">Otevřít</button>${n>1?`<button class="btn sm ghost" data-act="openCrate" data-id="${c.id}" data-n="all">Vše</button>`:''}</div></div>`;}).join('')}</div>`:`<div class="empty">Zatím nemáš žádné bedny. Získáš je za zakázky a vítězné bitvy.</div>`);
   const invFilters=[['all','Vše'],['favorites','★ Oblíbené'],...types.map(t=>[t,t])];
   h+=`<div class="inventory-filters">${invFilters.map(([k,n])=>{const count=k==='all'?ids.length:k==='favorites'?ids.filter(id=>favorites.has(id)).length:ids.filter(id=>ITEMS[id].t===k).length;return `<button class="chip ${filter===k?'on':''}" data-act="inventoryFilter" data-v="${k}">${n} · ${count}</button>`}).join('')}</div>`;
   const card=k=>{const it=ITEMS[k],n=inv(k),fav=favorites.has(k);return `<div class="cell inventory-cell ${n?'':'zero'}"><button class="item-fav ${fav?'on':''}" data-act="favoriteItem" data-id="${k}" aria-label="${fav?'Odebrat z oblíbených':'Přidat do oblíbených'}" title="${fav?'Oblíbená položka':'Přidat do oblíbených'}">★</button><div class="row">${icon(k,true)}<div class="grow"><div class="nm">${it.n.toUpperCase()}</div><div class="mut" style="font-size:9px">${it.t} · ${it.w} kg</div></div></div>
@@ -970,6 +1030,7 @@ const ACT = {
   mainMenu: () => showMainMenu(),
   tab: d => { ui[d.k] = d.v; render(); },
   fleet: d => { ui.fleet = +d.id; render(); },
+  openCrate: d => openCrates(d.id, d.n),
   shipFold: d => { ui.shipOpen = ui.shipOpen || {}; ui.shipOpen[d.id] = !ui.shipOpen[d.id]; render(); },
   mergePrompt: d => mergePrompt(+d.mk,d.role),
   mergeConfirm: d => mergeShips(+d.mk,d.role),
