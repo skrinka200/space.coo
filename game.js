@@ -258,16 +258,20 @@ function rollChest(source,rank=0,chance=.15){
   for(;index<weights.length-1;index++){r-=weights[index];if(r<0)break;}
   const chest=CHEST_RARITIES[index];invAdd(chest.id,1);log(`Získána bedna <b>${chest.name}</b> · ${source}.`);toast(`Získána bedna ${chest.name}!`,'ok');return chest.id;
 }
-function openChest(id){
-  const chest=CHEST_RARITIES.find(x=>x.id===id);if(!chest||inv(id)<1)return toast('Tuhle bednu nemáš.','bad');
-  invAdd(id,-1);const cash=ri(...chest.money),tokens=Math.random()<chest.tokenChance?ri(...chest.tokens):0;S.money+=cash;S.tokens+=tokens;
-  const pool=Object.keys(ITEMS).filter(k=>ITEMS[k].t!=='bedna'&&ITEMS[k].v>0&&ITEMS[k].r>=chest.itemR[0]&&ITEMS[k].r<=chest.itemR[1]);const fallback=Object.keys(ITEMS).filter(k=>ITEMS[k].t!=='bedna'&&ITEMS[k].v>0),gains=[];
-  for(let i=0;i<chest.items;i++){const item=pick(pool.length?pool:fallback),qty=ri(...chest.itemQty);invAdd(item,qty);gains.push({item,qty});}
-  let ship=null;if(Math.random()<chest.shipChance){const mk=ri(...chest.shipMk),role=pick(['cargo','defense','mining']);ship=newShip(mk,S.nid++,role);S.ships.push(ship);}
-  const rows=[`<div class="chest-reward-row"><span class="chest-cash">$</span><b>+${money(cash)}</b></div>`,...(tokens?[`<div class="chest-reward-row"><span class="chest-token">◈</span><b>+${tokens} tokenů</b></div>`]:[]),...gains.map(g=>`<div class="chest-reward-row">${icon(g.item,true)}<b>+${g.qty}× ${ITEMS[g.item].n}</b></div>`),...(ship?[`<div class="chest-reward-row">${shipIc(ship,true)}<b>Nová loď: ${shipName(ship)}</b></div>`]:[])].join('');
-  log(`Otevřena bedna <b>${chest.name}</b>: +${money(cash)}${tokens?`, +${tokens} tokenů`:''}${ship?`, loď ${shipName(ship)}`:''}.`);
+function openChest(id,amount=1){
+  const chest=CHEST_RARITIES.find(x=>x.id===id),count=amount==='all'?inv(id):Math.max(1,Math.floor(+amount||1));if(!chest||inv(id)<count)return toast('Nemáš tolik beden.','bad');
+  invAdd(id,-count);let cash=0,tokens=0;const itemTotals={},shipGroups=new Map();
+  const pool=Object.keys(ITEMS).filter(k=>ITEMS[k].t!=='bedna'&&ITEMS[k].v>0&&ITEMS[k].r>=chest.itemR[0]&&ITEMS[k].r<=chest.itemR[1]),fallback=Object.keys(ITEMS).filter(k=>ITEMS[k].t!=='bedna'&&ITEMS[k].v>0);
+  for(let opened=0;opened<count;opened++){
+    cash+=ri(...chest.money);if(Math.random()<chest.tokenChance)tokens+=ri(...chest.tokens);
+    for(let i=0;i<chest.items;i++){const item=pick(pool.length?pool:fallback),qty=ri(...chest.itemQty);invAdd(item,qty);itemTotals[item]=(itemTotals[item]||0)+qty;}
+    if(Math.random()<chest.shipChance){const mk=ri(...chest.shipMk),role=pick(['cargo','defense','mining']),ship=newShip(mk,S.nid++,role),key=`${mk}:${role}`;S.ships.push(ship);const group=shipGroups.get(key)||{mk,role,count:0,ship};group.count++;shipGroups.set(key,group);}
+  }
+  S.money+=cash;S.tokens+=tokens;
+  const rows=[`<div class="chest-reward-row"><span class="chest-cash">$</span><b>+${money(cash)}</b></div>`,...(tokens?[`<div class="chest-reward-row"><span class="chest-token">◈</span><b>+${tokens} tokenů</b></div>`]:[]),...Object.entries(itemTotals).map(([item,qty])=>`<div class="chest-reward-row">${icon(item,true)}<b>+${qty}× ${ITEMS[item].n}</b></div>`),...[...shipGroups.values()].map(g=>`<div class="chest-reward-row">${shipIc(g.ship,true)}<b>${g.count}× ${shipName(g.ship).replace(/ #\d+$/,'')}</b></div>`)].join('');
+  log(`Otevřeno ${count}× bedna <b>${chest.name}</b>: +${money(cash)}${tokens?`, +${tokens} tokenů`:''}${shipGroups.size?`, získáno ${[...shipGroups.values()].reduce((n,g)=>n+g.count,0)} lodí`:''}.`);
   save();sfx('complete');render();
-  openModal(`<div class="row sp"><div><h1>Bedna ${chest.name}</h1><div class="sub">OBSAH ODHALEN</div></div><button class="btn sm ghost" data-act="close">✕</button></div><div class="chest-rewards">${rows}</div><button class="btn or chest-close" data-act="close">Pokračovat</button>`);
+  openModal(`<div class="row sp"><div><h1>${count}× Bedna ${chest.name}</h1><div class="sub">OBSAH ODHALEN</div></div><button class="btn sm ghost" data-act="close">✕</button></div><div class="chest-rewards">${rows}</div><button class="btn or chest-close" data-act="close">Pokračovat</button>`);
 }
 
 const travelMs = (p, st) => p.r * 18 / st.spd * 1000;
@@ -980,7 +984,7 @@ SCREENS.inv = v => {
   h+=`<div class="inventory-filters">${invFilters.map(([k,n])=>{const count=k==='all'?ids.length:k==='favorites'?ids.filter(id=>favorites.has(id)).length:ids.filter(id=>ITEMS[id].t===k).length;return `<button class="chip ${filter===k?'on':''}" data-act="inventoryFilter" data-v="${k}">${n} · ${count}</button>`}).join('')}</div>`;
   const card=k=>{const it=ITEMS[k],n=inv(k),fav=favorites.has(k);return `<div class="cell inventory-cell ${n?'':'zero'} ${it.t==='bedna'?'chest-item':''}" ${it.t==='bedna'?`style="--chest-color:${it.c}"`:''}><button class="item-fav ${fav?'on':''}" data-act="favoriteItem" data-id="${k}" aria-label="${fav?'Odebrat z oblíbených':'Přidat do oblíbených'}" title="${fav?'Oblíbená položka':'Přidat do oblíbených'}">★</button><div class="row">${icon(k,true)}<div class="grow"><div class="nm">${it.n.toUpperCase()}</div><div class="mut" style="font-size:9px">${it.t} · ${it.w} kg</div></div></div>
       <div class="row sp"><div class="ct">${short(n)}</div><div class="mut" style="font-size:10px">${it.v?money(sellPrice(k))+'/ks':'—'}</div></div>
-      ${it.t==='bedna'?(n?`<button class="btn sm or chest-open" data-act="openChest" data-id="${k}">Otevřít bednu</button>`:''):(n&&it.v?`<div class="btns"><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="1">Prodat 1</button><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="${n}">Vše</button></div>`:'')}</div>`};
+      ${it.t==='bedna'?(n?`<div class="chest-open-options">${[1,3,5].map(q=>`<button class="btn sm ${n>=q?'or':'ghost'}" data-act="openChest" data-id="${k}" data-n="${q}" ${n>=q?'':'disabled'}>${q}×</button>`).join('')}<button class="btn sm or" data-act="openChest" data-id="${k}" data-n="all">Vše</button></div>`:''):(n&&it.v?`<div class="btns"><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="1">Prodat 1</button><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="${n}">Vše</button></div>`:'')}</div>`};
   const favShown=shown.filter(k=>favorites.has(k)).sort((a,b)=>S.favorites.indexOf(a)-S.favorites.indexOf(b)),regular=shown.filter(k=>!favorites.has(k));
   h+='<div class="grid">';
   if(favShown.length)h+=`<div class="sec inventory-section" style="grid-column:1/-1">★ Oblíbené</div>${favShown.map(card).join('')}`;
@@ -1023,7 +1027,7 @@ const ACT = {
   wcat: d => { ui.wcat = d.v || null; render(); },
   inventoryFilter: d => { ui.inventoryFilter=d.v||'all'; render(); },
   favoriteItem: d => { const id=d.id;if(!ITEMS[id])return;S.favorites=S.favorites||[];if(S.favorites.includes(id))S.favorites=S.favorites.filter(x=>x!==id);else S.favorites.push(id);save();render(); },
-  openChest: d => openChest(d.id),
+  openChest: d => openChest(d.id,d.n||1),
   craftOrderItem: d => craftOrderItem(+d.o, d.id, +d.n),
   repair: d => { const s = S.ships.find(x => x.id === +d.id); if(!s||s.battleId)return; const st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
     if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },
