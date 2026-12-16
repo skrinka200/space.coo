@@ -3,12 +3,12 @@ const CACHE_NAME = "SPACECO-v72";
 const FILES = [
   "./",
   "./index.html",
-  "./style.css?v=37",
-  "./data.js?v=11",
-  "./icons.js?v=4",
+  "./style.css?v=38",
+  "./data.js?v=12",
+  "./icons.js?v=5",
   "./music.js?v=2",
   "./mining.js?v=14",
-  "./game.js?v=64",
+  "./game.js?v=65",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"

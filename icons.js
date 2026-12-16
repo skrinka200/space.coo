@@ -5,6 +5,7 @@
   const lo = d => `<path d="${d}" fill="#000" opacity=".28"/>`;
   // glyfy 32×32; fill = barva předmětu (c)
   const G = {
+    crate: c => `<g><path d="M4 10 16 4l12 6v14l-12 5-12-5z" fill="${c}"/><path d="M4 10l12 6 12-6M16 16v13M8 8l16 12M24 8 8 22" stroke="#111" stroke-opacity=".6" stroke-width="2" fill="none"/><path d="M4 10 16 4l12 6-12 6z" fill="#fff" opacity=".22"/><circle cx="16" cy="16" r="3" fill="#fff" opacity=".8"/></g>`,
     lump: c => `<g fill="${c}"><path d="M5 19 8 10l8-4 9 3 3 9-4 8-10 2-8-4z"/>${hi('M8 10l8-4 3 5-6 3z')}${lo('M28 18l-4 8-10 2 6-8z')}</g>`,
     rock: c => `<g fill="${c}"><path d="M4 22 9 11l8-3 8 4 4 10-5 4H9z"/>${hi('M9 11l8-3 2 6-7 2z')}${lo('M29 22l-5 4H9l9-6z')}<path d="M14 14l-2 6M21 13l2 5" stroke="#000" stroke-opacity=".3" fill="none"/></g>`,
     shard: c => `<g fill="${c}"><path d="M16 3l7 10-3 16h-8L9 13z"/>${hi('M16 3l-7 10 5 2z')}${lo('M23 13l-3 16h-6z')}</g>`,
@@ -95,7 +96,7 @@
     food:'food', fuel:'fuel', iron_plate:'plate', steel:'ingot', cable:'cable', chip:'chip', alloy:'ingot', medkit:'medkit', battery:'battery', tool:'tool', solar:'solar', li_battery:'battery',
     jewel:'jewel', fuel_rod:'rod', cpu:'cpu', polymer:'blob', glass:'glass', composite:'composite', circuit_board:'board', nanofiber:'fiber', capacitor:'capacitor', servo:'gear',
     isotope_cell:'cell', plastic:'pellets', rubber:'tire', aluminum_sheet:'sheet', copper_wire:'coil', magnet:'umagnet', led:'led', lens:'lens', memory:'ram', display:'screen', antenna:'antenna', speaker_unit:'speakerunit',
-    mouse:'mouse', keyboard:'keyboard', mousepad:'mousepad', gamepad:'gamepad', headphones:'headphones', monitor:'monitor', phone:'phone', tablet:'tablet', laptop:'laptop', pc:'pc', webcam:'webcam', microphone:'mic', smartwatch:'watch', router:'router', speaker:'speaker', tv:'tv', console:'console', vr:'vr', drone:'drone', camera:'camera', powerbank:'powerbank', flash_drive:'usb', ssd:'ssd', charger:'charger', iridium_wire:'wire', cryo_gel:'gel', drill:'drill', generator:'generator', mlaser:'laser', hydro:'leaf', reactor:'reactor', shield:'shield', robot:'robot', warp:'warp', qcore:'qcore'
+    mouse:'mouse', keyboard:'keyboard', mousepad:'mousepad', gamepad:'gamepad', headphones:'headphones', monitor:'monitor', phone:'phone', tablet:'tablet', laptop:'laptop', pc:'pc', webcam:'webcam', microphone:'mic', smartwatch:'watch', router:'router', speaker:'speaker', tv:'tv', console:'console', vr:'vr', drone:'drone', camera:'camera', powerbank:'powerbank', flash_drive:'usb', ssd:'ssd', charger:'charger', iridium_wire:'wire', cryo_gel:'gel', drill:'drill', generator:'generator', mlaser:'laser', hydro:'leaf', reactor:'reactor', shield:'shield', robot:'robot', warp:'warp', qcore:'qcore', chest_common:'crate',chest_uncommon:'crate',chest_rare:'crate',chest_superrare:'crate',chest_epic:'crate',chest_mythic:'crate',chest_legendary:'crate'
   };
   function itemArt(id, it) {
     const lvl = /^(shield|cargo|weapon)_l(\d+)$/.exec(id);

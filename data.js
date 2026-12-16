@@ -65,7 +65,14 @@ const ITEMS = {
   warp:     {n:'Warp cívka', k:'WC', c:'#c06bff', v:2400, w:18,  r:9, t:'stroj'},
   qcore:    {n:'Kvantové jádro',k:'QC', c:'#ff5a00', v:0, w:0.5, r:0, t:'vzácné'},
   ammo_cannon:{n:'Náboj do kanónu',k:'NK',c:'#ff765c',v:18,w:.18,r:2,t:'munice'},
-  ammo_drill:{n:'Vrtáková náplň',k:'VN',c:'#ffb347',v:24,w:.24,r:3,t:'munice'}
+  ammo_drill:{n:'Vrtáková náplň',k:'VN',c:'#ffb347',v:24,w:.24,r:3,t:'munice'},
+  chest_common:{n:'Bedna Common',k:'C',c:'#aeb8c2',v:0,w:.2,r:1,t:'bedna'},
+  chest_uncommon:{n:'Bedna Uncommon',k:'UC',c:'#62d78b',v:0,w:.2,r:2,t:'bedna'},
+  chest_rare:{n:'Bedna Rare',k:'R',c:'#4f9cff',v:0,w:.2,r:3,t:'bedna'},
+  chest_superrare:{n:'Bedna Super Rare',k:'SR',c:'#b36cff',v:0,w:.2,r:4,t:'bedna'},
+  chest_epic:{n:'Bedna Epic',k:'E',c:'#ff9d42',v:0,w:.2,r:5,t:'bedna'},
+  chest_mythic:{n:'Bedna Mythic',k:'M',c:'#ff4f8e',v:0,w:.2,r:6,t:'bedna'},
+  chest_legendary:{n:'Bedna Legendary',k:'L',c:'#ffe15a',v:0,w:.2,r:7,t:'bedna'}
 };
 
 const RECIPES = {
@@ -340,15 +347,3 @@ const ROCKS = [
 
 for (const [pid, ids] of Object.entries(PLANETS_WANTS_LATER)) for (const id of ids) if (!PLANETS[pid].wants.includes(id)) PLANETS[pid].wants.push(id);
 Object.assign(QTY, QTY_LATER);
-
-// ---- Bedny (loot boxy): získáš je za zakázky a bitvy, otevíráš je ve Skladu ----
-const CRATES = [
-  {id:'common',    n:'Běžná bedna',        c:'#9aa0a6', money:400,     tok:1,  rolls:2, ship:null,    shipW:0},
-  {id:'uncommon',  n:'Neobvyklá bedna',    c:'#7dff8a', money:1500,    tok:2,  rolls:2, ship:null,    shipW:0},
-  {id:'rare',      n:'Vzácná bedna',       c:'#4d8dff', money:6000,    tok:4,  rolls:2, ship:[1,3],   shipW:6},
-  {id:'superrare', n:'Super vzácná bedna', c:'#22d3ee', money:25000,   tok:8,  rolls:3, ship:[2,5],   shipW:10},
-  {id:'epic',      n:'Epická bedna',       c:'#a45cff', money:100000,  tok:16, rolls:3, ship:[4,8],   shipW:14},
-  {id:'mythic',    n:'Mýtická bedna',      c:'#ff4fa3', money:500000,  tok:35, rolls:4, ship:[7,11],  shipW:18},
-  {id:'legendary', n:'Legendární bedna',   c:'#ffd400', money:2500000, tok:80, rolls:4, ship:[10,15], shipW:24, guaranteedShip:true}
-];
-const CRATE_BY_ID = Object.fromEntries(CRATES.map(c => [c.id, c]));
