@@ -605,6 +605,22 @@ function openShip3d(id,role){
   cv.addEventListener('pointerdown',e=>{ship3dPointer={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);});cv.addEventListener('pointermove',e=>{if(!ship3dPointer)return;const dx=e.clientX-ship3dPointer.x,dy=e.clientY-ship3dPointer.y;ship3dPointer={x:e.clientX,y:e.clientY};ship3dYaw+=dx*.012;ship3dPitch=clamp(ship3dPitch+dy*.01,-1.15,1.15);});cv.addEventListener('pointerup',()=>ship3dPointer=null);cv.addEventListener('pointercancel',()=>ship3dPointer=null);
   ship3dFrame=requestAnimationFrame(draw);
 }
+/* rozpad receptu až na základní suroviny (to, co se dá vytěžit) */
+function rawBreakdown(id) {
+  const raw = {}, add = (item, q, depth) => {
+    const r = RECIPES[item];
+    if (r && depth < 12) { for (const k in r.in) add(k, r.in[k] * q / r.out, depth + 1); } else raw[item] = (raw[item] || 0) + q;
+  };
+  const r0 = RECIPES[id]; if (!r0) return null;
+  for (const k in r0.in) add(k, r0.in[k] / r0.out, 1);
+  const out = Object.entries(raw).map(([k, q]) => [k, Math.max(1, Math.ceil(q - 1e-9))]);
+  return out.sort((a, b) => b[1] - a[1]);
+}
+function rawHtml(id) {
+  const r = RECIPES[id]; if (!r || !Object.keys(r.in).some(k => RECIPES[k])) return '';
+  const minable = k => ROCKS.some(x => x.id === k);
+  return `<div class="rawmats"><span class="mut">⛏ Vytěž (na 1 ks):</span> ${rawBreakdown(id).map(([k, q]) => `<span class="rawchip" style="color:${ITEMS[k].c}">${ITEMS[k].n} ×${short(q)}${minable(k) ? '' : ' ◈'}</span>`).join('')}</div>`;
+}
 function needHtml(need, mul = 1) {
   return `<div class="need">${Object.keys(need).map(k => { const n = need[k] * mul, ok = inv(k) >= n;
     return `<span class="${ok ? 'ok' : 'bad'}">${ITEMS[k].n} ${short(inv(k))}/${short(n)}</span>`; }).join('')}</div>`;
@@ -906,7 +922,7 @@ SCREENS.work = v => {
       const r = RECIPES[id], it = ITEMS[id], can = hasAll(r.in), max = Math.min(...Object.keys(r.in).map(k => Math.floor(inv(k) / r.in[k]))), fav = favs.has(id);
       return `<div class="card wtile ${can ? '' : 'dim'}">${favStar(id, fav)}<div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
         <div class="sub">×${r.out} · ${money(it.v)} · máš ${short(inv(id))}</div></div></div>
-        ${needHtml(r.in)}<div class="btns" style="margin-top:6px"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
+        ${needHtml(r.in)}${rawHtml(id)}<div class="btns" style="margin-top:6px"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
         <button class="btn sm ${max >= 2 ? '' : 'off'}" data-act="craft" data-id="${id}" data-n="${Math.max(1, max)}">MAX ${max > 0 ? max : ''}</button></div></div>`;
     };
     const shown = ids.filter(id => !ui.wcat || (ui.wcat === 'favorites' ? favs.has(id) : ITEMS[id].t === ui.wcat));
@@ -921,7 +937,7 @@ SCREENS.work = v => {
     const mf=S.favorites||[];
     for(const id of Object.keys(MODULES).sort((x,y)=>mf.includes(y)-mf.includes(x))){const r=RECIPES[id],it=ITEMS[id],can=hasAll(r.in);const kind=MODULES[id].slot;
       h+=`<div class="card wtile ${can?'':'dim'}">${favStar(id,mf.includes(id))}<div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div><div class="sub">${{shield:'Zvyšuje štít a odolnost',cargo:'Zvyšuje nákladní prostor',weapon:'Zvyšuje útok a těžební výkon'}[kind]} · máš ${inv(id)}</div></div></div>
-      <div class="row sp" style="margin-top:8px">${needHtml(r.in)}<button class="btn sm ${can?'or':'off'}" data-act="craft" data-id="${id}" data-n="1">Vyrobit</button></div></div>`;
+      ${rawHtml(id)}<div class="row sp" style="margin-top:8px">${needHtml(r.in)}<button class="btn sm ${can?'or':'off'}" data-act="craft" data-id="${id}" data-n="1">Vyrobit</button></div></div>`;
     }
   }
   v.innerHTML = h;
@@ -974,10 +990,16 @@ SCREENS.shop = v => {
     }
   } else {
     h += `<div class="sub" style="margin-bottom:10px">VZÁCNÉ TOKENY ◈ – ZÍSKÁŠ JE ZA RIZIKOVÉ ZAKÁZKY A OBČAS PŘI TĚŽBĚ ROPADIA.</div>`;
-    for (const t of TOKEN_SHOP) {
+    for (const t of TOKEN_SHOP.filter(x => !x.chest)) {
       const cost = t.cost, can = S.tokens >= cost;
       h += `<div class="card"><div class="row sp"><div class="grow"><div class="big">${t.n.toUpperCase()}</div><div class="sub">${t.d}</div></div>
         <button class="btn sm ${can ? 'or' : 'off'}" data-act="tokBuy" data-id="${t.id}">${cost + ' ◈'}</button></div></div>`;
+    }
+    h += `<div class="sec">Bedny · otevřeš je ve Skladu</div>`;
+    for (const t of TOKEN_SHOP.filter(x => x.chest)) {
+      const cid = Object.keys(t.give)[0], col = ITEMS[cid].c, cost = t.cost;
+      h += `<div class="card" style="border-color:${col}"><div class="row sp"><div class="row grow">${icon(cid)}<div class="grow"><div class="big" style="color:${col}">${t.n.toUpperCase()}</div><div class="sub">${t.d} · máš ${short(inv(cid))}</div></div></div>
+        <div class="btns" style="margin:0"><button class="btn sm ${S.tokens >= cost ? 'or' : 'off'}" data-act="tokBuy" data-id="${t.id}" data-n="1">${cost} ◈</button><button class="btn sm ${S.tokens >= cost * 5 ? '' : 'off'}" data-act="tokBuy" data-id="${t.id}" data-n="5">×5 · ${cost * 5} ◈</button></div></div></div>`;
     }
   }
   v.innerHTML = h;
@@ -1066,9 +1088,9 @@ const ACT = {
     save(); sfx('upgrade'); toast(t.n + ' vylepšeno na úroveň ' + (lvl + 1), 'ok'); render();
   },  buy: d => { const n = +d.n, c = buyPrice(d.id) * n; if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; invAdd(d.id, n); sfx('purchase'); render(); },
   sell: d => { const n = Math.min(+d.n, inv(d.id)); if (!n) return; const g = sellPrice(d.id) * n; S.money += g; invAdd(d.id, -n); sfx('sale'); toast(`Prodáno za ${money(g)}`, 'ok'); render(); },
-  tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), c = t.cost;
+  tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), n = Math.max(1, +d.n || 1), c = t.cost * n;
     if (S.tokens < c) return toast('Nemáš dost tokenů ◈', 'bad');
-    S.tokens -= c; sfx('purchase'); for (const k in t.give) invAdd(k, t.give[k]); toast('Koupeno: ' + t.n, 'ok'); render(); },
+    S.tokens -= c; sfx('purchase'); for (const k in t.give) invAdd(k, t.give[k] * n); toast('Koupeno: ' + (n > 1 ? n + '× ' : '') + t.n, 'ok'); save(); render(); },
   autoOpen: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m || s.auto || (s.role !== 'mining'&&!isCapital(s))) return; const st = stats(s,'mining');
     openModal(`<div class="row sp"><h1>Auto těžba</h1><button class="btn sm ghost" data-act="close">✕</button></div><div class="sub" style="margin-bottom:10px">${shipName(s)} · vyber rudu, kterou bude loď těžit sama.</div>` +
       ROCKS.map(r => { const rt = autoRate(st, r.id); return `<div class="card"><div class="row sp"><div class="row grow">${icon(r.id)}<div><div class="big">${ITEMS[r.id].n.toUpperCase()}</div><div class="sub">${rt.toFixed(1)} ks/min · ~${money(rt * ITEMS[r.id].v)}/min</div></div></div>

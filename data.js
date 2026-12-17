@@ -214,7 +214,14 @@ const TOKEN_SHOP = [
   {id:'t_reac',  n:'Fúzní reaktor ×1', d:'Hotový stroj, bez craftění.',   cost:5, give:{reactor:1}},
   {id:'t_he3',   n:'Hélium-3 ×4',      d:'Palivo pro warp cívky.',         cost:4, give:{helium3:4}},
   {id:'t_urn',   n:'Uran ×6',          d:'Radioaktivní svazek.',          cost:3, give:{uranium:6}},
-  {id:'t_warp',  n:'Warp cívka ×1',    d:'Hotový stroj nejvyšší třídy.',  cost:7, give:{warp:1}}
+  {id:'t_warp',  n:'Warp cívka ×1',    d:'Hotový stroj nejvyšší třídy.',  cost:7, give:{warp:1}},
+  {id:'t_c_common',    n:'Bedna Common',      d:'Peníze a pár surovin.',                         cost:2,   give:{chest_common:1},    chest:true},
+  {id:'t_c_uncommon',  n:'Bedna Uncommon',    d:'Víc peněz, itemy, občas tokeny.',               cost:5,   give:{chest_uncommon:1},  chest:true},
+  {id:'t_c_rare',      n:'Bedna Rare',        d:'Dobré itemy, tokeny, malá šance na loď.',       cost:12,  give:{chest_rare:1},      chest:true},
+  {id:'t_c_superrare', n:'Bedna Super Rare',  d:'Cenné itemy a tokeny, šance na loď Mk3–6.',     cost:28,  give:{chest_superrare:1}, chest:true},
+  {id:'t_c_epic',      n:'Bedna Epic',        d:'Velká odměna, třetina bedny skrývá loď Mk5–8.', cost:60,  give:{chest_epic:1},      chest:true},
+  {id:'t_c_mythic',    n:'Bedna Mythic',      d:'Vzácné itemy a tokeny, loď Mk8–12 často.',      cost:130, give:{chest_mythic:1},    chest:true},
+  {id:'t_c_legendary', n:'Bedna Legendary',   d:'Největší odměna, téměř jistě loď Mk12–15.',     cost:280, give:{chest_legendary:1}, chest:true}
 ];
 
 const SHIP_LEVELS = [
