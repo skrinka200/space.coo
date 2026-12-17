@@ -37,7 +37,7 @@ const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 
 /* ---------------- stav ---------------- */
-let S, ui = {screen: 'map', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, shipRole:'cargo', inventoryFilter:'all', ready: false,
+let S, ui = {screen: 'map', fleetPage: 'overview', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, shipRole:'cargo', inventoryFilter:'all', ready: false,
   battleTarget:'scouts',battleShips:[],battleRoles:{},battleAmmoCannon:0,battleAmmoDrill:0};
 let ship3dFrame=0,ship3dId=null,ship3dRole=null,ship3dYaw=-.65,ship3dPitch=.35,ship3dPointer=null;
 let menuIdleTimer=null,menuStarFrame=0,menuStars=[],menuStarW=0,menuStarH=0,menuStarTime=0;
@@ -677,9 +677,11 @@ SCREENS.settings = v => {
 </div>`;
 };
 
+const fleetTabs = () => `<div class="tabs ship-pages">${[['overview','Přehled'],['ships','Lodě'],['merge','Mergeship']].map(([k,n])=>`<button class="${(ui.fleetPage||'overview')===k?'on':''}" data-act="tab" data-k="fleetPage" data-v="${k}">${n}</button>`).join('')}</div>`;
 SCREENS.map = v => {
+  if ((ui.fleetPage||'overview') !== 'overview') return SCREENS.ships(v);
   const p = ui.sel != null ? PLANETS[ui.sel] : null;
-  let h = `<div class="hd"><div><h1>Flotila</h1><div class="sub">MAPA · UDÁLOSTI · OPRAVY · ČINNOST LODÍ</div></div><span class="tag">${S.ships.length} LODÍ</span></div>`;
+  let h = `<div class="hd"><div><h1>Flotila</h1><div class="sub">MAPA · UDÁLOSTI · OPRAVY · ČINNOST LODÍ</div></div><span class="tag">${S.ships.length} LODÍ</span></div>${fleetTabs()}`;
   if (S.tip) h += `<div class="card"><div class="row sp"><h2>Jak začít</h2><button class="btn sm ghost" data-act="tipOff">OK</button></div>
     <div class="log" style="margin-top:6px"><div>1 · <b>TĚŽBA</b> – vyleť, joystickem lítej a laserem těž rudy.</div>
     <div>2 · <b>ZAKÁZKY</b> – přijmi objednávku od NPC a vyšli loď s nákladem.</div>
@@ -745,7 +747,7 @@ SCREENS.battle = v => {
       <div class="big" style="margin-top:14px">${icon('ammo_drill')} Vrtáková náplň</div><div class="sub">Pro těžební lodě · ve skladu ${short(inv('ammo_drill'))} · vybráno ${short(ui.battleAmmoDrill)}</div>${ammoButtons('drill',ui.battleAmmoDrill)}
       <div class="battle-capacity">Vybraný nákladní prostor: <b>${short(carryCap)} kg</b> · zvolená munice: <b>${short(ui.battleAmmoCannon*ITEMS.ammo_cannon.w+ui.battleAmmoDrill*ITEMS.ammo_drill.w)} kg</b></div></div>
     <button class="btn or battle-launch" data-act="battleStart">⚔ Zahájit bitvu proti ${enemy.n}</button>
-    <div class="sub battle-warning">Nepřítel může poškodit každou vyslanou loď. Vítězné kořistní lodě se objeví ve flotile s nízkým stavem trupu; opravíš je v záložce Lodě.</div>`;
+    <div class="sub battle-warning">Nepřítel může poškodit každou vyslanou loď. Vítězné kořistní lodě se objeví ve flotile s nízkým stavem trupu; opravíš je ve Flotile.</div>`;
   v.innerHTML=h;
 };
 
@@ -844,9 +846,8 @@ const foldBtn = s => { const c = !(ui.shipOpen && ui.shipOpen[s.id]); return `<b
 const foldCls = s => ui.shipOpen && ui.shipOpen[s.id] ? '' : ' collapsed';
 SCREENS.ships = v => {
   const labels={cargo:'Nákladní lodě',defense:'Obranné lodě',mining:'Těžební lodě'};
-  let h=`<div class="hd"><div><h1>Lodě</h1><div class="sub">FLOTILA · SLOTY · MODULY</div></div><span class="tag">17 MK · 3 ROLE</span></div>
-    <div class="tabs ship-pages"><button class="${(ui.shipsPage||'fleet')==='fleet'?'on':''}" data-act="tab" data-k="shipsPage" data-v="fleet">Moje lodě</button><button class="${ui.shipsPage==='merge'?'on':''}" data-act="tab" data-k="shipsPage" data-v="merge">Mergeship</button></div>`;
-  if(ui.shipsPage==='merge'){
+  let h=`<div class="hd"><div><h1>Flotila</h1><div class="sub">LODĚ · SLOTY · MODULY · SLUČOVÁNÍ</div></div><span class="tag">${S.ships.length} LODÍ</span></div>${fleetTabs()}`;
+  if(ui.fleetPage==='merge'){
     h+=`<div class="card merge-info"><div class="big">Tři stejné lodě → jedna loď o Mk výš</div><div class="sub">Sloučení vyžaduje tři stejné lodě stejné role a Mk v hangáru. Nejlepší vylepšení a moduly zůstanou na nové lodi, ostatní moduly se vrátí do skladu. Lodě na cestě, při těžbě nebo v bitvě nelze použít.</div></div>`;
     let any=false;
     for(const role of ['cargo','defense','mining']){
@@ -890,29 +891,36 @@ SCREENS.fleet = SCREENS.map;
 
 function catChips(ids) {
   const types = [...new Set(ids.map(id => ITEMS[id].t))];
-  return `<div class="catchips"><button class="chip ${!ui.wcat ? 'on' : ''}" data-act="wcat" data-v="">Vše</button>${types.map(t => `<button class="chip ${ui.wcat === t ? 'on' : ''}" data-act="wcat" data-v="${t}">${t}</button>`).join('')}</div>`;
+  const nf = ids.filter(id => (S.favorites || []).includes(id)).length;
+  return `<div class="catchips"><button class="chip ${!ui.wcat ? 'on' : ''}" data-act="wcat" data-v="">Vše</button><button class="chip ${ui.wcat === 'favorites' ? 'on' : ''}" data-act="wcat" data-v="favorites">★ Oblíbené · ${nf}</button>${types.map(t => `<button class="chip ${ui.wcat === t ? 'on' : ''}" data-act="wcat" data-v="${t}">${t}</button>`).join('')}</div>`;
 }
+const favStar = (id, fav) => `<button class="item-fav ${fav ? 'on' : ''}" data-act="favoriteItem" data-id="${id}" aria-label="${fav ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}" title="${fav ? 'Oblíbená položka' : 'Přidat do oblíbených'}">★</button>`;
 SCREENS.work = v => {
   let h = `<div class="hd"><div><h1>Dílna</h1><div class="sub">CRAFT · MODULY</div></div></div>
     <div class="tabs"><button class="${ui.work === 'craft' ? 'on' : ''}" data-act="tab" data-k="work" data-v="craft">Craft</button><button class="${ui.work === 'modules' ? 'on' : ''}" data-act="tab" data-k="work" data-v="modules">Moduly lodí</button></div>`;
   if (ui.work === 'craft') {
     const ids = Object.keys(RECIPES).filter(id => !MODULES[id]);
     h += catChips(ids);
-    let lastT = ''; h += '<div class="wgrid">';
-    for (const id of ids) {
-      const r = RECIPES[id], it = ITEMS[id], can = hasAll(r.in), max = Math.min(...Object.keys(r.in).map(k => Math.floor(inv(k) / r.in[k])));
-      if (ui.wcat && ui.wcat !== it.t) continue;
-      if (it.t !== lastT) { lastT = it.t; h += `<div class="sec">${it.t}</div>`; }
-      h += `<div class="card wtile ${can ? '' : 'dim'}"><div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
+    const favs = new Set(S.favorites || []);
+    const tile = id => {
+      const r = RECIPES[id], it = ITEMS[id], can = hasAll(r.in), max = Math.min(...Object.keys(r.in).map(k => Math.floor(inv(k) / r.in[k]))), fav = favs.has(id);
+      return `<div class="card wtile ${can ? '' : 'dim'}">${favStar(id, fav)}<div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
         <div class="sub">×${r.out} · ${money(it.v)} · máš ${short(inv(id))}</div></div></div>
         ${needHtml(r.in)}<div class="btns" style="margin-top:6px"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
         <button class="btn sm ${max >= 2 ? '' : 'off'}" data-act="craft" data-id="${id}" data-n="${Math.max(1, max)}">MAX ${max > 0 ? max : ''}</button></div></div>`;
-    }
+    };
+    const shown = ids.filter(id => !ui.wcat || (ui.wcat === 'favorites' ? favs.has(id) : ITEMS[id].t === ui.wcat));
+    const favShown = shown.filter(id => favs.has(id)).sort((x, y) => S.favorites.indexOf(x) - S.favorites.indexOf(y)), regular = shown.filter(id => !favs.has(id));
+    h += '<div class="wgrid">';
+    if (favShown.length) h += `<div class="sec" style="grid-column:1/-1">★ Oblíbené</div>${favShown.map(tile).join('')}`;
+    let lastT = ''; for (const id of regular) { const t = ITEMS[id].t; if (t !== lastT) { lastT = t; h += `<div class="sec">${t}</div>`; } h += tile(id); }
+    if (!shown.length) h += `<div class="empty" style="grid-column:1/-1">${ui.wcat === 'favorites' ? 'Zatím nemáš žádné oblíbené recepty. Označ je hvězdičkou.' : 'V této kategorii nic není.'}</div>`;
     h += '</div>';
   } else if(ui.work==='modules') {
-    h+=`<div class="sub" style="margin-bottom:10px">Vyrob moduly a nasaď je na lodi v záložce LODĚ. Každý typ má 10 úrovní.</div>`;
-    for(const id of Object.keys(MODULES)){const r=RECIPES[id],it=ITEMS[id],can=hasAll(r.in);const kind=MODULES[id].slot;
-      h+=`<div class="card ${can?'':'dim'}"><div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div><div class="sub">${{shield:'Zvyšuje štít a odolnost',cargo:'Zvyšuje nákladní prostor',weapon:'Zvyšuje útok a těžební výkon'}[kind]} · máš ${inv(id)}</div></div></div>
+    h+=`<div class="sub" style="margin-bottom:10px">Vyrob moduly a nasaď je na lodi ve Flotile v sekci Lodě. Každý typ má 10 úrovní.</div>`;
+    const mf=S.favorites||[];
+    for(const id of Object.keys(MODULES).sort((x,y)=>mf.includes(y)-mf.includes(x))){const r=RECIPES[id],it=ITEMS[id],can=hasAll(r.in);const kind=MODULES[id].slot;
+      h+=`<div class="card wtile ${can?'':'dim'}">${favStar(id,mf.includes(id))}<div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div><div class="sub">${{shield:'Zvyšuje štít a odolnost',cargo:'Zvyšuje nákladní prostor',weapon:'Zvyšuje útok a těžební výkon'}[kind]} · máš ${inv(id)}</div></div></div>
       <div class="row sp" style="margin-top:8px">${needHtml(r.in)}<button class="btn sm ${can?'or':'off'}" data-act="craft" data-id="${id}" data-n="1">Vyrobit</button></div></div>`;
     }
   }
@@ -998,7 +1006,7 @@ SCREENS.inv = v => {
 
 /* ---------------- akce ---------------- */
 const ACT = {
-  nav: d => { ui.screen = d.s; render(); $('#view').scrollTop = 0; },
+  nav: d => { if (d.s === 'ships' || d.s === 'fleet') { d = {s: 'map'}; if (!ui.fleetPage) ui.fleetPage = 'ships'; } ui.screen = d.s; render(); $('#view').scrollTop = 0; },
   mainMenu: () => showMainMenu(),
   tab: d => { ui[d.k] = d.v; render(); },
   fleet: d => { ui.fleet = +d.id; render(); },
