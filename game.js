@@ -116,7 +116,7 @@ function newShip(mk, id, role='cargo') {
   s.hp = stats(s).hullMax; s.shieldHp=stats(s).shieldMax; return s;
 }
 function newState() {
-  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, favorites:[], ships: [], orders: [], usedCodes:[], nid: 4,
+  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, favorites:[], production:[], ships: [], orders: [], usedCodes:[], nid: 4,
     tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, battles:[], log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}};
   s.ships.push(newShip(1,1,'cargo'),newShip(1,2,'defense'),newShip(1,3,'mining'));
   return s;
@@ -169,6 +169,7 @@ function normalizeState() {
   delete S.printers; delete S.pspd;
   S.battles=Array.isArray(S.battles)?S.battles:[];
   S.favorites=Array.isArray(S.favorites)?S.favorites.filter(id=>ITEMS[id]):[];
+  S.production=Array.isArray(S.production)?[...new Set(S.production.filter(id=>RECIPES[id]&&!MODULES[id]))]:[];
   S.usedCodes=Array.isArray(S.usedCodes)?S.usedCodes:[];
   const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
   S.orders.forEach(mig); S.ships.forEach(sh => {
@@ -430,21 +431,26 @@ function genHazardContract() {
   return {id:S.nid++,p:p.id,items,reward:Math.round(value*(2.5+rnd(0,.7))/5)*5,tok:ri(2,5),
     exp:Date.now()+rnd(45,75)*60000,hazardous:true,client:pick(['Vzdálené těžařské konsorcium','Nouzová kolonie','Kapitán Rhea','Svaz pohraničních stanic'])};
 }
-function genOrder(easy) {
-  if(!easy&&Math.random()<.12)return genHazardContract();
+function genOrder(easy, forceItem=null) {
+  if(!easy&&!forceItem&&Math.random()<.12)return genHazardContract();
   let p, lines = [];
   if (easy) { p = PLANETS[0]; lines = [{item: pick(['iron', 'stone']), qty: ri(12, 24)}]; }
   else {
     const w = PLANETS.map(x => 1 / (1 + x.r * .18)), tot = w.reduce((a, b) => a + b, 0);
     let r = Math.random() * tot, i = 0; while ((r -= w[i]) > 0 && i < w.length - 1) i++;
     p = PLANETS[i];
-    const x = Math.random(), n = Math.min(p.wants.length, x < .5 ? 1 : x < .82 ? 2 : 3);
-    const pool = p.wants.slice();
-    for (let k = 0; k < n; k++) {
-      const it = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], q = QTY[it];
-      let qty = ri(q[0], q[1]); if (n > 1) qty = Math.max(q[0], Math.round(qty * .65));
-      lines.push({item: it, qty});
+    const focused = forceItem&&RECIPES[forceItem]&&!MODULES[forceItem]?[forceItem]:[...new Set((S.production||[]).filter(id=>RECIPES[id]&&!MODULES[id]))];
+    const countRoll=Math.random(), count=Math.min(3,1+(countRoll<.5?0:countRoll<.82?1:2));
+    const useFocus=focused.length>0&&(!!forceItem||Math.random()<.72);
+    const chooseQty=(id,multiple)=>{const q=QTY[id]||[1,Math.max(2,Math.floor(12/(ITEMS[id]?.r||1)))];let qty=ri(q[0],q[1]);if(multiple)qty=Math.max(q[0],Math.round(qty*.65));return qty;};
+    let pool=p.wants.filter(id=>ITEMS[id]&&!MODULES[id]);
+    if(useFocus){const it=pick(focused);lines.push({item:it,qty:chooseQty(it,count>1)});pool=pool.filter(id=>id!==it&&!focused.includes(id));}
+    else {
+      const otherPool=Object.keys(QTY).filter(id=>ITEMS[id]&&!MODULES[id]&&!focused.includes(id));
+      if(otherPool.length){const it=pick(otherPool);lines.push({item:it,qty:chooseQty(it,count>1)});pool=pool.filter(id=>id!==it&&!focused.includes(id));}
     }
+    while(lines.length<count&&pool.length){const i=Math.floor(Math.random()*pool.length),it=pool.splice(i,1)[0];lines.push({item:it,qty:chooseQty(it,count>1)});}
+    while(lines.length<count){const otherPool=Object.keys(QTY).filter(id=>ITEMS[id]&&!MODULES[id]&&!focused.includes(id)&&!lines.some(x=>x.item===id));if(!otherPool.length)break;const it=pick(otherPool);lines.push({item:it,qty:chooseQty(it,count>1)});}
   }
   const mult = 1.4 + rnd(0, .55) + p.d * .07 + (lines.length - 1) * .06;
   const reward = Math.round(lines.reduce((a, l) => a + l.qty * ITEMS[l.item].v, 0) * mult / 5) * 5;
@@ -459,7 +465,7 @@ function tickOrders() {
   const n0 = S.orders.length;
   S.orders = S.orders.filter(o => o.exp > now);
   if (S.orders.length !== n0) ch = true;
-  while (S.orders.length < 7) { S.orders.push(genOrder(S.stats.delivered === 0 && S.orders.length < 2)); ch = true; }
+  while (S.orders.length < 20) { S.orders.push(genOrder(S.stats.delivered === 0 && S.orders.length < 2)); ch = true; }
   return ch;
 }
 
@@ -940,6 +946,8 @@ SCREENS.work = v => {
     <div class="tabs"><button class="${ui.work === 'craft' ? 'on' : ''}" data-act="tab" data-k="work" data-v="craft">Craft</button><button class="${ui.work === 'modules' ? 'on' : ''}" data-act="tab" data-k="work" data-v="modules">Moduly lodí</button></div>`;
   if (ui.work === 'craft') {
     const ids = Object.keys(RECIPES).filter(id => !MODULES[id]);
+    const production=new Set(S.production||[]);
+    h+=`<div class="card production-focus"><div class="row sp"><div><h2>Order demand</h2><div class="sub">Choose crafted items to feature. About 72% of new orders will include one; the rest request other goods.</div></div><span class="tag">${production.size} selected</span></div>${production.size?`<div class="production-list">${[...production].map(id=>`<span class="chip on">${ITEMS[id].n}</span>`).join('')}</div>`:'<div class="sub">No focus items yet. Tap “Add to orders” on any craftable item below.</div>'}</div>`;
     h += catChips(ids);
     const favs = new Set(S.favorites || []);
     const tile = id => {
@@ -947,7 +955,7 @@ SCREENS.work = v => {
       return `<div class="card wtile ${can ? '' : 'dim'}">${favStar(id, fav)}<div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
         <div class="sub">×${r.out} · ${money(it.v)} · máš ${short(inv(id))}</div></div></div>
         ${needHtml(r.in)}${rawHtml(id)}<div class="btns" style="margin-top:6px"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
-        <button class="btn sm ${max >= 2 ? '' : 'off'}" data-act="craft" data-id="${id}" data-n="${Math.max(1, max)}">MAX ${max > 0 ? max : ''}</button></div></div>`;
+        <button class="btn sm ${max >= 2 ? '' : 'off'}" data-act="craft" data-id="${id}" data-n="${Math.max(1, max)}">MAX ${max > 0 ? max : ''}</button><button class="btn sm ${production.has(id)?'or':'ghost'} production-toggle" data-act="productionToggle" data-id="${id}">${production.has(id)?'In order rotation ✓':'Add to orders'}</button></div></div>`;
     };
     const shown = ids.filter(id => !ui.wcat || (ui.wcat === 'favorites' ? favs.has(id) : ITEMS[id].t === ui.wcat));
     const favShown = shown.filter(id => favs.has(id)).sort((x, y) => S.favorites.indexOf(x) - S.favorites.indexOf(y)), regular = shown.filter(id => !favs.has(id));
@@ -1080,6 +1088,7 @@ const ACT = {
   orderGo: d => orderModal(+d.id),
   dispatch: d => dispatch(+d.o, +d.s, $$('#modal [data-escort]:checked').map(x=>+x.value)),
   wcat: d => { ui.wcat = d.v || null; render(); },
+  productionToggle: d => {const id=d.id;if(!RECIPES[id]||MODULES[id])return;S.production=Array.isArray(S.production)?S.production:[];if(S.production.includes(id))S.production=S.production.filter(x=>x!==id);else{S.production.push(id);S.orders.push(genOrder(false,id));}save();render();},
   inventoryFilter: d => { ui.inventoryFilter=d.v||'all'; render(); },
   favoriteItem: d => { const id=d.id;if(!ITEMS[id])return;S.favorites=S.favorites||[];if(S.favorites.includes(id))S.favorites=S.favorites.filter(x=>x!==id);else S.favorites.push(id);save();render(); },
   openChest: d => openChest(d.id,d.n||1),
