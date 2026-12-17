@@ -384,3 +384,39 @@ body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:
 .wtile{position:relative}.wtile .item-fav{top:6px;right:6px;z-index:1}.wtile>.row:first-of-type{padding-right:34px}
 
 .rawmats{margin-top:6px;font-size:10px;line-height:1.7;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}.rawchip{white-space:nowrap}
+
+/* iOS-inspired finish: soft surfaces, system typography, and a springy tab bar */
+:root{--disp:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;--mono:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;--ease-motion:cubic-bezier(.22,1,.36,1)}
+html,body{font-family:var(--mono);letter-spacing:-.015em}
+#top{padding:10px 16px;border:0;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.brand{font-size:22px;font-weight:750;letter-spacing:-.055em}
+.wallet{gap:7px}.w{border-radius:14px;padding:5px 10px;background:color-mix(in srgb,var(--panel) 76%,transparent);border-color:color-mix(in srgb,var(--line) 75%,transparent)}
+#view{padding:16px 16px 22px}
+#nav{position:relative;z-index:15;flex:none;display:flex;align-items:stretch;gap:2px;margin:0 9px calc(5px + env(safe-area-inset-bottom));padding:5px 6px 4px;border:1px solid color-mix(in srgb,var(--line) 72%,transparent);border-radius:24px;background:color-mix(in srgb,var(--panel) 78%,transparent);box-shadow:0 8px 32px rgba(0,0,0,.24);backdrop-filter:blur(26px) saturate(1.45);-webkit-backdrop-filter:blur(26px) saturate(1.45)}
+#nav button{flex:1;min-width:0;gap:4px;padding:5px 1px 4px;border-radius:17px;background:transparent;color:var(--dim);font-family:var(--mono);font-size:clamp(7px,2.1vw,9px);font-weight:550;letter-spacing:-.02em;text-transform:none;transition:color .25s ease,transform .32s var(--ease-motion),background-color .25s ease}
+#nav button i{display:grid;place-items:center;width:30px;height:27px;border-radius:11px;font-size:19px;line-height:1;transition:transform .42s var(--ease-motion),background-color .3s ease,color .25s ease;transform-origin:50% 80%}
+#nav button span{line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+#nav button.on{color:var(--or);background:transparent}
+#nav button.on i{background:rgba(var(--or-rgb),.14);transform:translateY(-2px) scale(1.08)}
+#nav button:active{transform:scale(.91)}
+#nav button.on i{animation:tab-pop .48s cubic-bezier(.18,.89,.32,1.35) both}
+@keyframes tab-pop{0%{transform:translateY(2px) scale(.82)}55%{transform:translateY(-3px) scale(1.14)}100%{transform:translateY(-2px) scale(1.08)}}
+#nav em{top:0;right:9%;min-width:16px;padding:1px 5px;border:2px solid var(--panel);border-radius:12px;background:var(--or);color:var(--on-or);font-size:9px;line-height:1.2}
+.card,.cell,.settings-card,.w,.tag,.chip,.tabs,.module-picker summary,.module-options,.ship3d-frame{border-radius:16px}
+.card{padding:13px 14px;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 2px 12px rgba(0,0,0,.07)}
+.card::before{width:0}
+.btn{border-radius:13px;font-size:12px;letter-spacing:0;text-transform:none;padding:10px 14px}
+.btn.ghost{border-radius:13px}
+.btn.sm{border-radius:11px;padding:7px 10px}
+.tabs button,.chip{border-radius:12px}
+.tag{border-radius:999px;padding:4px 8px;letter-spacing:.025em}
+#modal{align-items:flex-end}
+.sheet{border-radius:25px 25px 0 0;padding:20px 17px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--line);border-bottom:0;box-shadow:0 -14px 44px rgba(0,0,0,.28)}
+.sheet::before{content:"";display:block;width:38px;height:5px;border-radius:9px;background:var(--dim);opacity:.45;margin:-9px auto 16px}
+input,select,textarea{font:inherit;border-radius:12px}
+:root[data-theme="light"] #top{background:rgba(248,248,250,.78)}
+:root[data-theme="light"] #nav{background:rgba(250,250,252,.78);border-color:rgba(60,60,67,.16);box-shadow:0 8px 28px rgba(0,0,0,.12)}
+:root[data-theme="light"] #nav button.on i{background:rgba(var(--or-rgb),.12)}
+:root[data-theme="light"] .card{background:color-mix(in srgb,var(--panel) 95%,white)}
+@media(max-width:380px){#nav{gap:0;margin-left:6px;margin-right:6px;padding-left:3px;padding-right:3px}#nav button i{width:27px}.wallet{gap:4px}.w{min-width:66px;padding:4px 7px}}
+@media(prefers-reduced-motion:reduce){#nav button.on i{animation:none}}
