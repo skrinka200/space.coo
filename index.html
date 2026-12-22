@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=44">
+<link rel="stylesheet" href="./style.css?v=45">
 <script>
 /* barva rozhraní (výchozí oranžová) – načte se hned, aby neblikala */
 window.SPACECO_THEME=(function(){
@@ -77,7 +77,6 @@ window.SPACECO_THEME=(function(){
   <div class="brand">SPACE<span>.CO</span></div>
   <div class="wallet">
   <button id="gearButton" class="settings-btn" data-act="nav" data-s="settings" type="button" title="Settings" aria-label="Settings" hidden>⚙</button>
-    <div class="w level-wallet" title="Hráčský level a zkušenosti"><small>LEVEL <b id="hLevel">1</b> / 999</small><div class="level-wallet-bar"><i id="hXpBar"></i></div><span id="hXpText">0 XP</span></div>
     <div class="w money" title="Dollars"><small>USD</small><b id="hMoney">$0</b></div>
     <div class="w tok" title="Rare tokens"><small>TOKENS</small><b id="hTok">0</b></div>
   </div>
@@ -116,7 +115,7 @@ window.SPACECO_THEME=(function(){
 <script src="./icons.js?v=5"></script>
 <script src="./mining.js?v=14"></script>
 <script src="./music.js?v=2"></script>
-<script src="./game.js?v=75"></script>
+<script src="./game.js?v=76"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));

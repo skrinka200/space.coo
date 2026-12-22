@@ -116,45 +116,8 @@ function newShip(mk, id, role='cargo') {
   s.hp = stats(s).hullMax; s.shieldHp=stats(s).shieldMax; return s;
 }
 
-/* Progrese hráče */
-const MAX_PLAYER_LEVEL = 999;
-// Požadovaný level pro nákup jednotlivých tříd lodí (Mk).
-const SHIP_REQUIRED_LEVEL = {1:1,2:2,3:5,4:9,5:14,6:20,7:28,8:38,9:50,10:65,11:85,12:110,13:140,14:175,15:220,16:300,17:400};
-function shipRequiredLevel(mk) { return SHIP_REQUIRED_LEVEL[mk] ?? Math.min(999, 400 + (mk - 17) * 100); }
-function itemLevel(id) {
-  const item = ITEMS[id];
-  if (!item) return 1;
-  return Math.min(80, [1,1,3,6,10,16,24,35,50,70][Math.max(1,Math.min(10,item.r||1))-1]);
-}
-function xpNeeded(level) { return Math.floor(100 + level * 35 + level * level * 2); }
-function addXP(amount, source='') {
-  if (!S) return;
-  S.level = Math.max(1, Math.min(MAX_PLAYER_LEVEL, Number(S.level) || 1));
-  S.xp = Math.max(0, Number(S.xp) || 0);
-  if (S.level >= MAX_PLAYER_LEVEL) { S.xp = 0; return; }
-  S.xp += Math.max(0, Math.floor(amount));
-  let gained = 0;
-  while (S.level < MAX_PLAYER_LEVEL && S.xp >= xpNeeded(S.level)) {
-    S.xp -= xpNeeded(S.level); S.level++; gained++;
-  }
-  if (S.level >= MAX_PLAYER_LEVEL) S.xp = 0;
-  if (gained) {
-    if (S.level >= 2 && !S.level2ShipGranted) {
-      S.level2ShipGranted = true;
-      const bonusShip = newShip(2, S.nid++, 'defense');
-      S.ships.push(bonusShip);
-      toast('LEVEL 2! Získal jsi druhou bojovou loď MK2.', 'ok');
-    } else toast(`NOVÝ LEVEL ${S.level}! Odemčena nová výbava.`, 'ok');
-  }
-  save();
-}
-function levelProgressHtml() {
-  const level = Math.max(1, S.level || 1), need = xpNeeded(level), xp = level >= MAX_PLAYER_LEVEL ? need : (S.xp || 0);
-  return `<div class="card" style="margin:10px 0"><div class="row sp"><b>LEVEL ${level} / ${MAX_PLAYER_LEVEL}</b><span class="sub">${level>=MAX_PLAYER_LEVEL?'MAX LEVEL':`${short(xp)} / ${short(need)} XP`}</span></div><div class="bar" style="margin-top:8px"><i style="width:${level>=MAX_PLAYER_LEVEL?100:Math.min(100,xp/need*100)}%"></i></div><div class="sub" style="margin-top:6px">XP získáš za dokončené zakázky, vyhrané bitvy a otevřené bedny. Levely odemykají recepty.</div></div>`;
-}
-
 function newState() {
-  const s = {v: 1, level: 1, xp: 0, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, favorites:[], production:[], ships: [], orders: [], usedCodes:[], nid: 4,
+  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, favorites:[], production:[], ships: [], orders: [], usedCodes:[], nid: 4,
     tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, battles:[], log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}};
   s.ships.push(newShip(1,1,'cargo'),newShip(1,2,'defense'),newShip(1,3,'mining'));
   return s;
@@ -235,7 +198,7 @@ function normalizeState() {
   S.ships.forEach(sh=>{ sh.shieldHp=Math.min(sh.shieldHp,stats(sh).shieldMax); if(sh.shieldHp===0 && stats(sh).shieldMax>0) sh.shieldHp=stats(sh).shieldMax; });
   S.battles.forEach(b=>{for(const entry of b.ships||[]){const sh=S.ships.find(x=>x.id===entry.id);if(sh)sh.battleId=b.id;}});
   S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0,battles:0}, S.stats);
-  S.level = Math.max(1, Math.min(MAX_PLAYER_LEVEL, Number(S.level) || 1)); S.xp = Math.max(0, Number(S.xp) || 0);
+  delete S.level; delete S.xp; delete S.level2ShipGranted;
   S.tech = Object.assign({contracts: 0, fleetSpeed: 0, doubleOre: 0}, S.tech);
   S.ships.forEach(sh => { const a = sh.auto; if (a && (sh.role !== 'mining'&&!isCapital(sh) || !autoRock(a.ore))) sh.auto = null; else if (a) { a.t = Number.isFinite(a.t) ? a.t : Date.now(); a.carry = Number(a.carry) || 0; a.tripEnd = Number(a.tripEnd) || 0; } });
 }
@@ -331,7 +294,7 @@ function openChest(id,amount=1){
     for(let i=0;i<chest.items;i++){const item=pick(pool.length?pool:fallback),qty=ri(...chest.itemQty);invAdd(item,qty);itemTotals[item]=(itemTotals[item]||0)+qty;}
     if(Math.random()<chest.shipChance){const mk=ri(...chest.shipMk),role=pick(['cargo','defense','mining']),ship=newShip(mk,S.nid++,role),key=`${mk}:${role}`;S.ships.push(ship);const group=shipGroups.get(key)||{mk,role,count:0,ship};group.count++;shipGroups.set(key,group);}
   }
-  S.money+=cash;S.tokens+=tokens;addXP(count*(15 + chest.itemR[1]*5), 'bedna');
+  S.money+=cash;S.tokens+=tokens;
   const rows=[`<div class="chest-reward-row"><span class="chest-cash">$</span><b>+${money(cash)}</b></div>`,...(tokens?[`<div class="chest-reward-row"><span class="chest-token">◈</span><b>+${tokens} tokenů</b></div>`]:[]),...Object.entries(itemTotals).map(([item,qty])=>`<div class="chest-reward-row">${icon(item,true)}<b>+${qty}× ${ITEMS[item].n}</b></div>`),...[...shipGroups.values()].map(g=>`<div class="chest-reward-row">${shipIc(g.ship,true)}<b>${g.count}× ${shipName(g.ship).replace(/ #\d+$/,'')}</b></div>`)].join('');
   log(`Otevřeno ${count}× bedna <b>${chest.name}</b>: +${money(cash)}${tokens?`, +${tokens} tokenů`:''}${shipGroups.size?`, získáno ${[...shipGroups.values()].reduce((n,g)=>n+g.count,0)} lodí`:''}.`);
   save();sfx('complete');render();
@@ -411,14 +374,14 @@ function resolveBattle(battle,now=Date.now()){
   }
   const won=eHp<=0,captured=[],escaped=[];
   for(const x of fleet){x.s.hp=Math.max(1,Math.floor(x.hp));x.s.shieldHp=Math.max(0,Math.floor(x.shield));}
-  if(won){S.stats.kills++;S.money+=enemy.reward;addXP(100 + BATTLE_TARGETS.indexOf(enemy)*45, 'bitva');
+  if(won){S.stats.kills++;S.money+=enemy.reward;
     for(const group of enemy.ships)for(let i=0;i<group.qty;i++){
       if(Math.random()<enemy.capture){const s=newShip(group.mk,S.nid++,group.role),st=stats(s);s.hp=Math.max(1,Math.floor(st.hullMax*rnd(.12,.38)));s.shieldHp=0;s.battleId=battle.id;S.ships.push(s);battle.ships.push({id:s.id,role:group.role});captured.push(shipName(s));}
       else escaped.push(shipConfig({mk:group.mk,role:group.role}).n);
     }
     battle.chest=rollChest('vítězství v bitvě',BATTLE_TARGETS.indexOf(enemy)+1,.3+BATTLE_TARGETS.indexOf(enemy)*.075)||null;
     sfx('combatWin');log(`Vítězství nad <b>${enemy.n}</b>: +${money(enemy.reward)}, ukořistěno ${captured.length} lodí.`);
-  }else{addXP(25 + BATTLE_TARGETS.indexOf(enemy)*12, 'prohra v bitvě');sfx('combatFail');log(`Výprava proti <b>${enemy.n}</b> prohrála; flotila ustupuje s poškozenými trupy.`);}
+  }else{sfx('combatFail');log(`Výprava proti <b>${enemy.n}</b> prohrála; flotila ustupuje s poškozenými trupy.`);}
   battle.phase='returning';battle.returnStarted=now;battle.returnEnd=now+battle.travel;
   battle.result={won,rounds,usedCannon:battle.ammoCannon-c,usedDrill:battle.ammoDrill-d,remainingCannon:c,remainingDrill:d,captured,escaped,reward:won?enemy.reward:0};
 }
@@ -482,14 +445,14 @@ function genOrder(easy, forceItem=null) {
     const countRoll=Math.random(), count=Math.min(3,1+(countRoll<.5?0:countRoll<.82?1:2));
     const useFocus=focused.length>0&&(!!forceItem||Math.random()<.72);
     const chooseQty=(id,multiple)=>{const q=QTY[id]||[1,Math.max(2,Math.floor(12/(ITEMS[id]?.r||1)))];let qty=ri(q[0],q[1]);if(multiple)qty=Math.max(q[0],Math.round(qty*.65));return qty;};
-    let pool=p.wants.filter(id=>ITEMS[id]&&!MODULES[id]&&itemLevel(id)<=S.level);
+    let pool=p.wants.filter(id=>ITEMS[id]&&!MODULES[id]);
     if(useFocus){const it=pick(focused);lines.push({item:it,qty:chooseQty(it,count>1)});pool=pool.filter(id=>id!==it&&!focused.includes(id));}
     else {
-      const otherPool=Object.keys(QTY).filter(id=>ITEMS[id]&&!MODULES[id]&&!focused.includes(id)&&itemLevel(id)<=S.level);
+      const otherPool=Object.keys(QTY).filter(id=>ITEMS[id]&&!MODULES[id]&&!focused.includes(id));
       if(otherPool.length){const it=pick(otherPool);lines.push({item:it,qty:chooseQty(it,count>1)});pool=pool.filter(id=>id!==it&&!focused.includes(id));}
     }
     while(lines.length<count&&pool.length){const i=Math.floor(Math.random()*pool.length),it=pool.splice(i,1)[0];lines.push({item:it,qty:chooseQty(it,count>1)});}
-    while(lines.length<count){const otherPool=Object.keys(QTY).filter(id=>ITEMS[id]&&!MODULES[id]&&!focused.includes(id)&&!lines.some(x=>x.item===id)&&itemLevel(id)<=S.level);if(!otherPool.length)break;const it=pick(otherPool);lines.push({item:it,qty:chooseQty(it,count>1)});}
+    while(lines.length<count){const otherPool=Object.keys(QTY).filter(id=>ITEMS[id]&&!MODULES[id]&&!focused.includes(id)&&!lines.some(x=>x.item===id));if(!otherPool.length)break;const it=pick(otherPool);lines.push({item:it,qty:chooseQty(it,count>1)});}
   }
   const mult = 1.4 + rnd(0, .55) + p.d * .07 + (lines.length - 1) * .06;
   const reward = Math.round(lines.reduce((a, l) => a + l.qty * ITEMS[l.item].v, 0) * mult / 5) * 5;
@@ -578,7 +541,7 @@ function tickShips() {
       }
       if (!lost) {
         sfx('delivery');
-        S.money += m.reward; S.tokens += m.tok; S.stats.delivered++; S.stats.earned += m.reward; addXP(35 + Math.round(m.reward/250), 'zakázka');
+        S.money += m.reward; S.tokens += m.tok; S.stats.delivered++; S.stats.earned += m.reward;
         rollChest(m.hazardous?'nebezpečný kontrakt':'zakázka',Math.min(7,PLANETS[m.p].d+(m.hazardous?2:0)),m.hazardous ? .32 : .16);
         log(`<b>${p.n}</b>: doručeno ${itemsText(m.items)} → +${money(m.reward)}${m.tok ? ' +' + m.tok + '◈' : ''}`);
         toast(`${p.n}: +${money(m.reward)}${m.tok ? ' +' + m.tok + ' ◈' : ''}`, 'ok');
@@ -613,7 +576,7 @@ function updateAuto(s, now) {
     if (a.tripEnd) { if (now >= a.tripEnd) { t = Math.max(t, a.tripEnd); a.tripEnd = 0; } else break; }
     else {
       const tFill = (capU - a.carry) / rate;
-      if (t + tFill <= now) { t += tFill; invAdd(a.ore, capU); S.stats.mined += capU; got += capU; addXP(Math.max(1, Math.floor(capU / 8)), 'automatická těžba'); a.carry = 0; a.tripEnd = t + trip; }
+      if (t + tFill <= now) { t += tFill; invAdd(a.ore, capU); S.stats.mined += capU; got += capU; a.carry = 0; a.tripEnd = t + trip; }
       else { a.carry += rate * (now - t); t = now; }
     }
   }
@@ -857,12 +820,10 @@ SCREENS.orders = v => {
 };
 
 function craftOrderItem(oid, itemId, batches) {
-  if (itemLevel(itemId)>S.level) return toast(`Odemkneš na levelu ${itemLevel(itemId)}.`, 'bad');
   const order = S.orders.find(x => x.id === oid), recipe = RECIPES[itemId];
   if (!order || !recipe || !Number.isInteger(batches) || batches < 1 || !hasAll(recipe.in, batches)) return;
   takeAll(recipe.in, batches);
   invAdd(itemId, recipe.out * batches);
-  addXP(Math.max(2, Math.floor(recipe.out * batches * (1 + (ITEMS[itemId].r || 1) * 0.35))), 'craftění');
   save(); sfx('craft');
   toast(`Vyrobeno ${recipe.out * batches}× ${ITEMS[itemId].n}`, 'ok');
   render(); orderModal(oid);
@@ -992,10 +953,9 @@ SCREENS.work = v => {
     h += catChips(ids);
     const favs = new Set(S.favorites || []);
     const tile = id => {
-      const r = RECIPES[id], it = ITEMS[id], requiredLevel = itemLevel(id), locked = requiredLevel > S.level, can = hasAll(r.in), max = Math.min(...Object.keys(r.in).map(k => Math.floor(inv(k) / r.in[k]))), fav = favs.has(id);
-      if (locked) return `<div class="card wtile dim level-locked">${favStar(id, fav)}<div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div><div class="sub">×${r.out} · ${money(it.v)} · máš ${short(inv(id))}</div></div><span class="tag level-lock-tag">🔒 LEVEL ${requiredLevel}</span></div><div class="sub level-lock-note">Tento recept se odemkne na levelu ${requiredLevel}. Do té doby ho nelze vyrobit ani přidat do zakázek.</div></div>`;
+      const r = RECIPES[id], it = ITEMS[id], can = hasAll(r.in), max = Math.min(...Object.keys(r.in).map(k => Math.floor(inv(k) / r.in[k]))), fav = favs.has(id);
       return `<div class="card wtile ${can ? '' : 'dim'}">${favStar(id, fav)}<div class="row">${icon(id, 1)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
-        <div class="sub">×${r.out} · ${money(it.v)} · máš ${short(inv(id))}</div></div><span class="tag">LEVEL ${requiredLevel}+</span></div>
+        <div class="sub">×${r.out} · ${money(it.v)} · máš ${short(inv(id))}</div></div></div>
         ${needHtml(r.in)}${rawHtml(id)}<div class="btns" style="margin-top:6px"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
         <button class="btn sm ${max >= 2 ? '' : 'off'}" data-act="craft" data-id="${id}" data-n="${Math.max(1, max)}">MAX ${max > 0 ? max : ''}</button><button class="btn sm ${production.has(id)?'or':'ghost'} production-toggle" data-act="productionToggle" data-id="${id}">${production.has(id)?'In order rotation ✓':'Add to orders'}</button></div></div>`;
     };
@@ -1009,9 +969,9 @@ SCREENS.work = v => {
   } else if(ui.work==='modules') {
     h+=`<div class="sub" style="margin-bottom:10px">Vyrob moduly a nasaď je na lodi ve Flotile v sekci Lodě. Každý typ má 10 úrovní.</div>`;
     const mf=S.favorites||[];
-    for(const id of Object.keys(MODULES).sort((x,y)=>mf.includes(y)-mf.includes(x))){const r=RECIPES[id],it=ITEMS[id],can=hasAll(r.in),requiredLevel=itemLevel(id),locked=requiredLevel>S.level;const kind=MODULES[id].slot;
-      h+=`<div class="card wtile ${can&&!locked?'':'dim'}">${favStar(id,mf.includes(id))}<div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div><div class="sub">${{shield:'Zvyšuje štít a odolnost',cargo:'Zvyšuje nákladní prostor',weapon:'Zvyšuje útok a těžební výkon'}[kind]} · máš ${inv(id)}</div></div><span class="tag">${locked?`🔒 LEVEL ${requiredLevel}`:`LEVEL ${requiredLevel}+`}</span></div>
-      ${locked?`<div class="sub level-lock-note">Odemkne se na levelu ${requiredLevel}.</div>`:`${rawHtml(id)}<div class="row sp" style="margin-top:8px">${needHtml(r.in)}<button class="btn sm ${can?'or':'off'}" data-act="craft" data-id="${id}" data-n="1">Vyrobit</button></div>`}</div>`;
+    for(const id of Object.keys(MODULES).sort((x,y)=>mf.includes(y)-mf.includes(x))){const r=RECIPES[id],it=ITEMS[id],can=hasAll(r.in);const kind=MODULES[id].slot;
+      h+=`<div class="card wtile ${can?'':'dim'}">${favStar(id,mf.includes(id))}<div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div><div class="sub">${{shield:'Zvyšuje štít a odolnost',cargo:'Zvyšuje nákladní prostor',weapon:'Zvyšuje útok a těžební výkon'}[kind]} · máš ${inv(id)}</div></div></div>
+      ${rawHtml(id)}<div class="row sp" style="margin-top:8px">${needHtml(r.in)}<button class="btn sm ${can?'or':'off'}" data-act="craft" data-id="${id}" data-n="1">Vyrobit</button></div></div>`;
     }
   }
   v.innerHTML = h;
@@ -1023,13 +983,12 @@ SCREENS.shop = v => {
   if (ui.shop === 'ships') {
     h+=`<div class="tabs">${[['cargo','Nákladní'],['defense','Obranné'],['mining','Těžební'],['mothership','Mateřské lodě']].map(([r,n])=>`<button class="${ui.shipRole===r?'on':''}" data-act="tab" data-k="shipRole" data-v="${r}">${n}</button>`).join('')}</div>`;
     for (const b of SHIPS.filter(x=>x.capital?ui.shipRole==='mothership'&&x.role==='cargo':x.role===ui.shipRole)) {
-      const own = b.capital ? S.ships.filter(s=>s.mk===b.mk).length : S.ships.filter(s => s.mk === b.mk&&s.role===b.role).length, requiredLevel = shipRequiredLevel(b.mk), locked = S.level < requiredLevel, can = !locked && S.money >= b.price && S.tokens >= b.tok&&!(b.capital&&own);
-      h += `<div class="card ${can || b.price === 0 && !locked ? '' : 'dim'}"><div class="row"><div class="ic art ship big46"><span style="position:absolute;top:1px;left:3px;font-size:9px;font-weight:800">Mk${b.mk}</span>${SPACECO_ART.shipArt(b.mk, SPACECO_THEME.accent, b.capital ? 'cargo' : b.role)}</div>
+      const own = b.capital ? S.ships.filter(s=>s.mk===b.mk).length : S.ships.filter(s => s.mk === b.mk&&s.role===b.role).length, can = S.money >= b.price && S.tokens >= b.tok&&!(b.capital&&own);
+      h += `<div class="card ${can || b.price === 0 ? '' : 'dim'}"><div class="row"><div class="ic art ship big46"><span style="position:absolute;top:1px;left:3px;font-size:9px;font-weight:800">Mk${b.mk}</span>${SPACECO_ART.shipArt(b.mk, SPACECO_THEME.accent, b.capital ? 'cargo' : b.role)}</div>
         <div class="grow"><div class="row sp"><div class="big">${b.n.toUpperCase()}</div>${own ? `<span class="tag w">MÁŠ ${own}×</span>` : ''}</div>
         <div class="sub" style="line-height:1.6">RYCHLOST ×${b.spd.toFixed(2)} · NOSNOST ${short(b.cap)} kg<br>TRUP ${b.hull} · ODOLNOST ${b.arm} · ÚTOK ${b.atk} · PALIVO ×${b.fuel.toFixed(2)}</div></div></div>
       <div class="row sp" style="margin-top:8px"><b class="big">${b.price ? money(b.price) : 'ZDARMA'}${b.tok ? ` <span class="or">+ ${b.tok}◈</span>` : ''}</b>
-        <span class="tag ${locked?'r':'w'}">${locked ? `🔒 LEVEL ${requiredLevel}` : `LEVEL ${requiredLevel}+`}</span>
-        <button class="btn sm ${locked || b.price === 0 || !can ? 'off' : 'or'}" data-act="buyShip" data-mk="${b.mk}" data-role="${b.capital?'cargo':b.role}" ${locked || b.price === 0 || !can ? 'disabled' : ''}>${locked ? `Od ${requiredLevel}. levelu` : b.price === 0 ? 'Startovní' : b.capital&&own ? 'Zakoupeno' : 'Koupit'}</button></div></div>`;
+        <button class="btn sm ${b.price === 0 || !can ? 'off' : 'or'}" data-act="buyShip" data-mk="${b.mk}" data-role="${b.capital?'cargo':b.role}" ${b.price === 0 || !can ? 'disabled' : ''}>${b.price === 0 ? 'Startovní' : b.capital&&own ? 'Zakoupeno' : 'Koupit'}</button></div></div>`;
     }
   } else if (ui.shop === 'upg') {
     if (ui.fleet == null || !S.ships.find(s => s.id === ui.fleet)) ui.fleet = S.ships[0].id;
@@ -1131,15 +1090,15 @@ const ACT = {
   orderGo: d => orderModal(+d.id),
   dispatch: d => dispatch(+d.o, +d.s, $$('#modal [data-escort]:checked').map(x=>+x.value)),
   wcat: d => { ui.wcat = d.v || null; render(); },
-  productionToggle: d => {const id=d.id;if(!RECIPES[id]||MODULES[id])return;if(itemLevel(id)>S.level)return toast(`Recept se odemkne na levelu ${itemLevel(id)}.`,'bad');S.production=Array.isArray(S.production)?S.production:[];if(S.production.includes(id))S.production=S.production.filter(x=>x!==id);else{S.production.push(id);S.orders.push(genOrder(false,id));}save();render();},
+  productionToggle: d => {const id=d.id;if(!RECIPES[id]||MODULES[id])return;S.production=Array.isArray(S.production)?S.production:[];if(S.production.includes(id))S.production=S.production.filter(x=>x!==id);else{S.production.push(id);S.orders.push(genOrder(false,id));}save();render();},
   inventoryFilter: d => { ui.inventoryFilter=d.v||'all'; render(); },
   favoriteItem: d => { const id=d.id;if(!ITEMS[id])return;S.favorites=S.favorites||[];if(S.favorites.includes(id))S.favorites=S.favorites.filter(x=>x!==id);else S.favorites.push(id);save();render(); },
   openChest: d => openChest(d.id,d.n||1),
   craftOrderItem: d => craftOrderItem(+d.o, d.id, +d.n),
   repair: d => { const s = S.ships.find(x => x.id === +d.id); if(!s||s.battleId)return; const st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
     if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },
-  craft: d => { const r = RECIPES[d.id], n = +d.n; if (!r) return; if(itemLevel(d.id)>S.level)return toast(`Recept se odemkne na levelu ${itemLevel(d.id)}.`,'bad'); if (!hasAll(r.in, n)) return; takeAll(r.in, n); invAdd(d.id, r.out * n); addXP(Math.max(2, Math.floor(r.out * n * (1 + (ITEMS[d.id].r || 1) * 0.35))), 'craftění'); sfx('craft'); toast(`Vyrobeno ${r.out * n}× ${ITEMS[d.id].n}`, 'ok'); render(); },
-  buyShip: d => { const b = SHIPS.find(x=>x.mk===+d.mk&&x.role===d.role); if (!b||!b.price) return; const requiredLevel=shipRequiredLevel(b.mk); if (S.level < requiredLevel) return toast(`Tuhle loď odemkneš až na levelu ${requiredLevel}.`, 'bad'); if (b.capital&&S.ships.some(s=>s.mk===b.mk)) return toast('Tuhle mateřskou loď už máš', 'bad'); if (S.money < b.price || S.tokens < b.tok) return toast('Nemáš dost prostředků', 'bad');
+  craft: d => { const r = RECIPES[d.id], n = +d.n; if (!r) return; if (!hasAll(r.in, n)) return; takeAll(r.in, n); invAdd(d.id, r.out * n); sfx('craft'); toast(`Vyrobeno ${r.out * n}× ${ITEMS[d.id].n}`, 'ok'); render(); },
+  buyShip: d => { const b = SHIPS.find(x=>x.mk===+d.mk&&x.role===d.role); if (!b||!b.price) return; if (b.capital&&S.ships.some(s=>s.mk===b.mk)) return toast('Tuhle mateřskou loď už máš', 'bad'); if (S.money < b.price || S.tokens < b.tok) return toast('Nemáš dost prostředků', 'bad');
     S.money -= b.price; S.tokens -= b.tok; S.ships.push(newShip(b.mk, S.nid++,b.role)); sfx('purchase'); toast(`Koupena loď Mk${b.mk} ${b.n}`, 'ok'); log(`Koupena loď <b>Mk${b.mk} ${b.n}</b>`); render(); },
   slotOpen: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m) return toast('Loď je na cestě', 'bad'); sfx('ui'); openModal(slotPickerHtml(s, d.slot)); },
   moduleEquip: d => {const s=S.ships.find(x=>x.id===+d.id),slot=d.slot,id=d.module||null;if(!s||s.m||!shipConfig(s).slots.includes(slot))return;
@@ -1164,7 +1123,7 @@ const ACT = {
     takeAll(mats); S.money -= cost; S.tech[d.k] = lvl + 1;
     save(); sfx('upgrade'); toast(t.n + ' vylepšeno na úroveň ' + (lvl + 1), 'ok'); render();
   },  buy: d => { const n = +d.n, c = buyPrice(d.id) * n; if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; invAdd(d.id, n); sfx('purchase'); render(); },
-  sell: d => { const n = Math.min(+d.n, inv(d.id)); if (!n) return; const g = sellPrice(d.id) * n; S.money += g; invAdd(d.id, -n); addXP(Math.max(1, Math.min(40, Math.floor(Math.log2(g + 1) * 2))), 'prodej surovin'); sfx('sale'); toast(`Prodáno za ${money(g)}`, 'ok'); render(); },
+  sell: d => { const n = Math.min(+d.n, inv(d.id)); if (!n) return; const g = sellPrice(d.id) * n; S.money += g; invAdd(d.id, -n); sfx('sale'); toast(`Prodáno za ${money(g)}`, 'ok'); render(); },
   tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), n = Math.max(1, +d.n || 1), c = t.cost * n;
     if (S.tokens < c) return toast('Nemáš dost tokenů ◈', 'bad');
     S.tokens -= c; sfx('purchase'); for (const k in t.give) invAdd(k, t.give[k] * n); toast('Koupeno: ' + (n > 1 ? n + '× ' : '') + t.n, 'ok'); save(); render(); },
@@ -1176,13 +1135,13 @@ const ACT = {
     s.auto = {ore: d.ore, t: Date.now(), carry: 0, tripEnd: 0, total: 0}; sfx('dispatch'); log(`<b>${shipName(s)}</b> začala sama těžit: ${ITEMS[d.ore].n}`);
     closeModal(); toast('Loď těží sama', 'ok'); render(); },
   autoStop: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || !s.auto) return; updateAuto(s, Date.now());
-    const a = s.auto, n = Math.floor(a.carry); if (n > 0) { invAdd(a.ore, n); S.stats.mined += n; addXP(Math.max(1, Math.floor(n / 8)), 'automatická těžba'); } s.auto = null;
+    const a = s.auto, n = Math.floor(a.carry); if (n > 0) { invAdd(a.ore, n); S.stats.mined += n; } s.auto = null;
     toast(n > 0 ? `Loď zastavena, vyloženo ${n}× ${ITEMS[a.ore].n}` : 'Loď zastavena', 'ok'); render(); },
   mineGo: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m || s.auto || (s.role!=='mining'&&!isCapital(s))) return;
     Mining.start(stats(s,'mining'), shipName(s), (haul, tok) => {
       let n = 0, parts = [];
       for (const k in haul) { invAdd(k, haul[k]); n += haul[k]; parts.push(haul[k] + '× ' + ITEMS[k].n); }
-      S.tokens += tok; S.stats.mined += n; if (n > 0) addXP(Math.max(2, Math.floor(n / 5)), 'těžení');
+      S.tokens += tok; S.stats.mined += n;
       if (n || tok) { toast('Přivezeno: ' + (parts.join(', ') || '') + (tok ? ' +' + tok + ' ◈' : ''), 'ok'); log('Těžba: <b>' + (parts.join(', ') || '—') + '</b>'); }
       render(); }); },
   sellShip: d => { const s = S.ships.find(x => x.id === +d.id); if (!s) return; const why = shipSellBlock(s); if (why) return toast(why, 'bad');
@@ -1251,8 +1210,6 @@ function render() {
 }
 function hud() {
   $('#hMoney').textContent = money(S.money); $('#hTok').textContent = '◈ ' + S.tokens;
-  const level=Math.max(1,Math.min(MAX_PLAYER_LEVEL,Number(S.level)||1)),need=xpNeeded(level),xp=level>=MAX_PLAYER_LEVEL?need:(Number(S.xp)||0);
-  $('#hLevel').textContent=level;$('#hXpText').textContent=level>=MAX_PLAYER_LEVEL?'MAX XP':`${short(xp)} / ${short(need)} XP`;$('#hXpBar').style.width=(level>=MAX_PLAYER_LEVEL?100:Math.min(100,xp/need*100))+'%';
   const nOrd = S.orders.filter(o => itemsHave(o.items)).length, e1 = $('#bOrd'); e1.textContent = nOrd; e1.style.display = nOrd ? 'block' : 'none';
 }
 function updateTimers() {
