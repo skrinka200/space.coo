@@ -98,13 +98,14 @@ body::after{
 }
 
 /* ---------- vstup obrazovky (spouští fx.js) ---------- */
-#view.fx-enter>*{animation:fx-rise .55s var(--ease-motion) both;animation-delay:calc(var(--i,0)*42ms)}
+#view.fx-enter>*{animation:fx-rise .55s var(--ease-motion) backwards;animation-delay:calc(var(--i,0)*42ms)}
 #view.fx-enter>*:nth-child(1){--i:0}#view.fx-enter>*:nth-child(2){--i:1}#view.fx-enter>*:nth-child(3){--i:2}
 #view.fx-enter>*:nth-child(4){--i:3}#view.fx-enter>*:nth-child(5){--i:4}#view.fx-enter>*:nth-child(6){--i:5}
 #view.fx-enter>*:nth-child(7){--i:6}#view.fx-enter>*:nth-child(8){--i:7}#view.fx-enter>*:nth-child(n+9){--i:8}
-#view.fx-enter .wgrid>*,#view.fx-enter .grid>*,#view.fx-enter .battle-targets>*{animation:fx-rise .5s var(--ease-motion) both;animation-delay:calc(var(--j,0)*30ms)}
+#view.fx-enter .wgrid>*,#view.fx-enter .grid>*,#view.fx-enter .battle-targets>*{animation:fx-rise .5s var(--ease-motion) backwards;animation-delay:calc(var(--j,0)*30ms)}
 #view.fx-enter .wgrid>*:nth-child(-n+10),#view.fx-enter .grid>*:nth-child(-n+10){--j:2}
-@keyframes fx-rise{from{opacity:0;transform:translateY(16px) scale(.985);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+/* jen „from“: animace končí ve skutečném stavu prvku (např. ztlumené položky, které nemáš) */
+@keyframes fx-rise{from{opacity:0;transform:translateY(16px) scale(.985);filter:blur(3px)}}
 
 /* ---------- karty ---------- */
 .card,.cell{
@@ -190,7 +191,7 @@ body::after{
   animation:fx-tab-in .4s var(--spring);
 }
 .tabs button:not(.on):hover{color:var(--fg);background:var(--hair)}
-@keyframes fx-tab-in{from{transform:scale(.92);opacity:.6}to{transform:none;opacity:1}}
+@keyframes fx-tab-in{from{transform:scale(.92);opacity:.6}}
 .chip{
   background:var(--glass);border:1px solid var(--hair);position:relative;overflow:hidden;
   transition:transform .25s var(--spring),background-color .25s ease,border-color .25s ease,box-shadow .25s ease;
@@ -287,7 +288,7 @@ body::after{
   background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(0,0,0,.5) 55%);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   box-shadow:0 30px 80px -20px rgba(0,0,0,.9),0 0 60px -20px rgba(var(--or-rgb),.45),inset 0 1px 0 rgba(255,255,255,.1);
-  animation:fx-rise .8s var(--ease-motion) both;
+  animation:fx-rise .8s var(--ease-motion) backwards;
 }
 .menu-brand{animation:fx-brand 6s ease-in-out infinite}
 @keyframes fx-brand{
